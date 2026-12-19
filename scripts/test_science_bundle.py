@@ -160,13 +160,15 @@ class OutputBundleIntegrityTests(unittest.TestCase):
         pmids = {p["pmid"] for p in self.literature}
         cited_pmids = set(re.findall(r"PMID:(\d{6,9})", json.dumps(self.telemetry)))
         self.assertTrue(cited_pmids <= pmids, f"Unresolved telemetry PMIDs: {sorted(cited_pmids - pmids)}")
-        self.assertEqual(len(self.literature), 12)
+        self.assertEqual(len(self.literature), 14)
         self.assertNotIn("31882733", pmids)
         self.assertNotIn("17914038", pmids)
         self.assertNotIn("31110042", pmids)
         self.assertIn("31176713", pmids)
         self.assertIn("17914039", pmids)
         self.assertIn("8608006", pmids)
+        self.assertIn("29669164", pmids)
+        self.assertIn("11888271", pmids)
         for p in self.literature:
             self.assertTrue(p.get("species"))
             self.assertTrue(p.get("studyType"))

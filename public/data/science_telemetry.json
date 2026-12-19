@@ -52,7 +52,7 @@
         "humanBcheSampleCount": 38,
         "selectivityFoldOverBche": 11.269231,
         "mechanismClass": "Reversible competitive inhibitor (debated nAChR PAM)",
-        "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human \u03b14\u03b22/\u03b17 nAChRs was not reproduced in Kowal et al. (2018; full citation metadata not bundled)."
+        "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human \u03b14\u03b22/\u03b17 nAChRs was not reproduced in Kowal et al. (2018, PMID:29669164)."
       },
       {
         "name": "Rivastigmine",
@@ -72,7 +72,7 @@
         "humanBcheSampleCount": 30,
         "selectivityFoldOverBche": 0.169551,
         "isCovalentTimeDependent": true,
-        "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3\u00d710\u00b3 M\u207b\u00b9min\u207b\u00b9 hAChE; ~9\u00d710\u2074 M\u207b\u00b9min\u207b\u00b9 hBChE; decarbamoylation t\u00bd ~8\u201310 h, Bar-On et al. 2002 (full citation metadata not bundled)).",
+        "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3\u00d710\u00b3 M\u207b\u00b9min\u207b\u00b9 hAChE; ~9\u00d710\u2074 M\u207b\u00b9min\u207b\u00b9 hBChE, Bar-On et al. 2002, PMID:11888271; clinical human decarbamoylation t\u00bd ~8\u201310 h per Exelon label).",
         "mechanismClass": "Pseudo-irreversible carbamate (time-dependent)",
         "note": "Carbamoylates Ser203; dual BChE inhibition has not shown consistent clinical superiority over donepezil in head-to-head RCTs."
       }
@@ -126,7 +126,7 @@
     "rawCountAche": 158,
     "sampleCountBche": 59,
     "rawCountBche": 92,
-    "dedupNote": "Full paginated ChEMBL_37 query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. This can also collapse independent studies reporting the same value, biasing medians toward repeated values; these are not meta-analytic estimates. Pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
+    "dedupNote": "Full paginated ChEMBL_37 query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. This can also collapse independent studies reporting the same value, under-weighting repeated values (biasing medians away from frequently reported values); these are not meta-analytic estimates. Pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
     "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE is primarily associated with loss of aromatic PAS & mid-gorge anchors in BChE: Trp286\u2192Ala277 (eliminates indanone \u03c0\u2013\u03c0 stack), Tyr337\u2192Ala328 (eliminates N14+ cation\u2013\u03c0 & HOH931 bridge), Tyr124\u2192Gln119, and Tyr72\u2192Asn68. BChE residue numbers use mature numbering (UniProt P06276 \u2212 28). Acyl-pocket substitutions (Phe295/297\u2192Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
     "covalentCaveat": "Rivastigmine is a time-dependent covalent carbamate; apparent IC50 values vary dramatically with pre-incubation time and cannot be directly equated to reversible equilibrium binding constants (use kinact/Ki).",
     "assays": [

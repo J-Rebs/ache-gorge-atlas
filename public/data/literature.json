@@ -488,5 +488,83 @@
       "overview"
     ],
     "linkedResidues": []
+  },
+  {
+    "id": "pmid_29669164",
+    "pmid": "29669164",
+    "doi": "10.1111/bph.14329",
+    "title": "Galantamine is not a positive allosteric modulator of human \u03b14\u03b22 or \u03b17 nicotinic acetylcholine receptors",
+    "authors": "Kowal NM, Ahring PK, Liao VWY et al.",
+    "journal": "Br J Pharmacol",
+    "year": "2018",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/29669164/",
+    "species": "Homo sapiens",
+    "studyType": "Electrophysiology Assay",
+    "summary": "Kowal et al. (British Journal of Pharmacology 2018) tested galantamine across human \u03b14\u03b22 and \u03b17 nicotinic acetylcholine receptors using electrophysiology and found no evidence that it acts as a positive allosteric modulator at clinically relevant concentrations, challenging a widely repeated secondary mechanism.",
+    "keywords": [
+      "galantamine",
+      "nAChR",
+      "nicotinic",
+      "PAM",
+      "allosteric",
+      "electrophysiology",
+      "comparator",
+      "Allosteric Regulation",
+      "Animals",
+      "Cholinesterase Inhibitors",
+      "Galantamine",
+      "HEK293 Cells",
+      "Humans",
+      "Oocytes",
+      "Receptors, Nicotinic",
+      "Xenopus laevis",
+      "alpha7 Nicotinic Acetylcholine Receptor"
+    ],
+    "keyTakeaway": "Re-evaluation showing galantamine is not a positive allosteric modulator (PAM) of human \u03b14\u03b22 or \u03b17 nicotinic acetylcholine receptors.",
+    "linkedRegions": [
+      "overview"
+    ],
+    "linkedResidues": []
+  },
+  {
+    "id": "pmid_11888271",
+    "pmid": "11888271",
+    "doi": "10.1021/bi020016x",
+    "title": "Kinetic and structural studies on the interaction of cholinesterases with the anti-Alzheimer drug rivastigmine",
+    "authors": "Bar-On P, Millard CB, Harel M et al.",
+    "journal": "Biochemistry",
+    "year": "2002",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/11888271/",
+    "species": "Multi-species (hAChE / hBChE / Torpedo)",
+    "studyType": "Enzyme Kinetics & Crystallography",
+    "summary": "Bar-On et al. (Biochemistry 2002) measured the kinetics and crystal structure of rivastigmine reacting with cholinesterases, demonstrating time-dependent covalent carbamoylation of the catalytic serine (making apparent IC50 strongly dependent on pre-incubation time) and slow regeneration of the enzyme.",
+    "keywords": [
+      "rivastigmine",
+      "carbamate",
+      "carbamoylation",
+      "kinetics",
+      "kinact",
+      "covalent",
+      "pseudo-irreversible",
+      "comparator",
+      "Acetylcholinesterase",
+      "Animals",
+      "Binding Sites",
+      "Carbamates",
+      "Cholinesterase Inhibitors",
+      "Circular Dichroism",
+      "Crystallography, X-Ray",
+      "Drosophila melanogaster",
+      "Enzyme Activation",
+      "Kinetics"
+    ],
+    "keyTakeaway": "Kinetic and structural characterization of rivastigmine carbamoylation of cholinesterases (time-dependent pseudo-irreversible inhibition).",
+    "linkedRegions": [
+      "catalytic_triad"
+    ],
+    "linkedResidues": [
+      "SER203",
+      "HIS447"
+    ]
   }
 ]

@@ -170,5 +170,5 @@ test('live static JSON schema integrity checks', () => {
   assert.equal(realTelemetry.drug.inChiKeyR, 'ADEBPBSSDYVVLD-HXUWFJFHSA-N');
   assert.ok(realTelemetry.drug.isomericSmilesR.includes('[C@H]'));
   assert.ok(realProvenance.builtUtc.length > 10);
-  assert.equal(realLiterature.length, 12);
+  assert.equal(realLiterature.length, 14);
 });

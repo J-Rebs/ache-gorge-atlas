@@ -84,6 +84,7 @@ export interface GlycanLinkRecord {
 
 export interface MissingLoopRecord {
   chain: 'A' | 'B';
+  kind?: 'internal' | 'terminal';
   startResn: string;
   startResi: number;
   endResn: string;

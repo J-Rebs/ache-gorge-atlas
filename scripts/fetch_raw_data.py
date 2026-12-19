@@ -43,6 +43,8 @@ CURATED_PMIDS = [
     "8122110",   # Gilson et al., Science 1994 (Torpedo MD back door)
     "8608006",   # Inestrosa et al., Neuron 1996 (original PAS-Aβ nucleation hypothesis)
     "17914039",  # Howard et al., NEJM 2007 (CALM-AD RCT)
+    "29669164",  # Kowal et al., Br J Pharmacol 2018 (galantamine nAChR PAM re-evaluation)
+    "11888271",  # Bar-On et al., Biochemistry 2002 (rivastigmine kinetics/structure)
 ]
 
 CHEMBL_PAIRS = [

@@ -673,6 +673,11 @@ export class AcheScene {
         this.pickables.push(mesh);
       }
       for (const [i, j, order] of g.bonds) {
+        let planeRef: THREE.Vector3 | undefined;
+        if (order >= 2) {
+          const refAtom = g.atoms.find((a) => a.name === 'N2') ?? g.atoms.find((a) => a.name === 'C8');
+          if (refAtom) planeRef = this.toVec3(refAtom.pos);
+        }
         this.addTypedBond(
           targetGroup,
           this.toVec3(g.atoms[i].pos),
@@ -681,6 +686,7 @@ export class AcheScene {
           order ?? 1,
           bondMat,
           selection,
+          planeRef,
         );
       }
     }
@@ -1231,6 +1237,11 @@ export class AcheScene {
       lb.mat.opacity = isActive ? 1.0 : 0.34;
       lb.mat.emissive.setHex(isActive && activeMoieties.size < 3 ? ligHi : 0x000000);
       lb.mat.emissiveIntensity = isActive && activeMoieties.size < 3 ? 0.2 : 0;
+    }
+
+    if (this.dimerMat) this.dimerMat.color.setHex(pal.dimerColor);
+    for (const gm of this.glycanMats) {
+      gm.mat.color.setHex(this.elementColor(gm.elem, pal.glycanColor, pal));
     }
 
     this.ligandGroup.visible = this.layers.showLigand;

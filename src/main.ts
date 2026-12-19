@@ -537,8 +537,7 @@ async function boot(): Promise<void> {
       renderLegend();
     },
     onLiteratureHit: (_papers) => {
-      if (!state.dockCollapsed) {
-        state.dockTab = 'literature';
+      if (!state.dockCollapsed && state.dockTab === 'literature') {
         renderBottomDock();
       }
     },
@@ -1027,16 +1026,16 @@ async function boot(): Promise<void> {
       bottomDockEl.innerHTML = `
         <div class="dock-tabs-bar">
           <div class="dock-tabs" role="tablist" aria-label="Scientific data tabs">
-            <button type="button" role="tab" id="dock-tab-interactions" aria-controls="dock-panel" tabindex="${state.dockTab === 'interactions' && !state.dockCollapsed ? '0' : '-1'}" aria-selected="${state.dockTab === 'interactions' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'interactions' && !state.dockCollapsed ? 'active' : ''}" data-tab="interactions">
+            <button type="button" role="tab" id="dock-tab-interactions" aria-controls="dock-panel" tabindex="${state.dockTab === 'interactions' ? '0' : '-1'}" aria-selected="${state.dockTab === 'interactions' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'interactions' && !state.dockCollapsed ? 'active' : ''}" data-tab="interactions">
               <span class="material-symbols-outlined">hub</span>Interactions
             </button>
-            <button type="button" role="tab" id="dock-tab-chemistry" aria-controls="dock-panel" tabindex="${state.dockTab === 'chemistry' && !state.dockCollapsed ? '0' : '-1'}" aria-selected="${state.dockTab === 'chemistry' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'chemistry' && !state.dockCollapsed ? 'active' : ''}" data-tab="chemistry">
+            <button type="button" role="tab" id="dock-tab-chemistry" aria-controls="dock-panel" tabindex="${state.dockTab === 'chemistry' ? '0' : '-1'}" aria-selected="${state.dockTab === 'chemistry' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'chemistry' && !state.dockCollapsed ? 'active' : ''}" data-tab="chemistry">
               <span class="material-symbols-outlined">science</span>Chemistry
             </button>
-            <button type="button" role="tab" id="dock-tab-genomics" aria-controls="dock-panel" tabindex="${state.dockTab === 'genomics' && !state.dockCollapsed ? '0' : '-1'}" aria-selected="${state.dockTab === 'genomics' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'genomics' && !state.dockCollapsed ? 'active' : ''}" data-tab="genomics">
+            <button type="button" role="tab" id="dock-tab-genomics" aria-controls="dock-panel" tabindex="${state.dockTab === 'genomics' ? '0' : '-1'}" aria-selected="${state.dockTab === 'genomics' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'genomics' && !state.dockCollapsed ? 'active' : ''}" data-tab="genomics">
               <span class="material-symbols-outlined">genetics</span>Genomics
             </button>
-            <button type="button" role="tab" id="dock-tab-literature" aria-controls="dock-panel" tabindex="${state.dockTab === 'literature' && !state.dockCollapsed ? '0' : '-1'}" aria-selected="${state.dockTab === 'literature' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'literature' && !state.dockCollapsed ? 'active' : ''}" data-tab="literature">
+            <button type="button" role="tab" id="dock-tab-literature" aria-controls="dock-panel" tabindex="${state.dockTab === 'literature' ? '0' : '-1'}" aria-selected="${state.dockTab === 'literature' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'literature' && !state.dockCollapsed ? 'active' : ''}" data-tab="literature">
               <span class="material-symbols-outlined">menu_book</span>Sources (${literature.length})
             </button>
           </div>
@@ -1409,19 +1408,28 @@ async function boot(): Promise<void> {
     const cited = citedSources ?? [];
     const retrieved = retrievedSources ?? [];
     if (cited.length === 0 && retrieved.length === 0) return '';
+    const summaryLabel =
+      cited.length > 0 && retrieved.length > 0
+        ? `Sources &amp; Citations (${cited.length}) · Additional Retrieved (${retrieved.length})`
+        : cited.length > 0
+          ? `Sources &amp; Citations (${cited.length})`
+          : `Related Sources (${retrieved.length})`;
     const entries = [
-      ...cited.map((paper) => ({ paper, isCited: true })),
-      ...retrieved.map((paper) => ({ paper, isCited: false })),
+      ...cited.map((paper) => ({ paper, status: 'Cited in answer' })),
+      ...retrieved.map((paper) => ({
+        paper,
+        status: cited.length > 0 ? 'Retrieved, not cited' : 'Matched from local bundle',
+      })),
     ];
     return `
       <details class="sources-details">
-        <summary>Sources &amp; Citations (${cited.length}) · Retrieved (${retrieved.length})</summary>
+        <summary>${summaryLabel}</summary>
         <div class="source-mini-list">
-          ${entries.map(({ paper, isCited }) => `
+          ${entries.map(({ paper, status }) => `
             <div class="source-mini-card">
               <strong style="font-size:11px;line-height:1.25;">${escapeHtml(paper.title)}</strong>
               <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">${escapeHtml(paper.journal)} (${escapeHtml(paper.year)}) · PMID:${paper.pmid}</span>
-              <span style="font-size:10px;color:var(--text-secondary);">${isCited ? 'Cited in answer' : 'Retrieved, not cited'}</span>
+              <span style="font-size:10px;color:var(--text-secondary);">${status}</span>
               <div style="display:flex;gap:8px;align-items:center;margin-top:2px;">
                 <button type="button" class="voice-chip" style="height:21px;font-size:9.5px;" data-src-hl="${paper.pmid}">Highlight 3D</button>
                 <a class="lit-link" href="${paper.url}" target="_blank" rel="noopener">PubMed ↗</a>

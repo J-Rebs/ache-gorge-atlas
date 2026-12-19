@@ -217,7 +217,7 @@ Style & rules:
 - Translate units when helpful (20 Å = 2 nm, ~50,000× thinner than a human hair).
 - Be clinically accurate: donepezil provides modest SYMPTOMATIC relief in Alzheimer's disease; it does NOT cure or halt underlying amyloid/tau neurodegeneration.
 - When moving the 3D camera helps illustrate your answer, CALL focus_region, highlight_residues, or set_visual_layers.
-- Call search_literature or get_science_data to ground facts. If search_literature returns empty papers, say the topic is outside the local 12-paper bundle rather than fabricating citations.
+- Call search_literature or get_science_data to ground facts. If search_literature returns empty papers, say the topic is outside the local 14-paper bundle rather than fabricating citations.
 - Write 2–4 natural, spoken-friendly sentences. Do NOT put bracketed [PMID:...] tags inside your main prose.`;
   }
 

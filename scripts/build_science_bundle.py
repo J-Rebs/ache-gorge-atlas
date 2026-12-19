@@ -359,6 +359,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
             else:
                 missing_loops.append({
                     "chain": ch,
+                    "kind": "internal" if (10 < cur[0][0] and cur[-1][0] < 540) else "terminal",
                     "startResn": cur[0][1].title(),
                     "startResi": cur[0][0],
                     "endResn": cur[-1][1].title(),
@@ -368,6 +369,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
                 cur = [it]
         missing_loops.append({
             "chain": ch,
+            "kind": "internal" if (10 < cur[0][0] and cur[-1][0] < 540) else "terminal",
             "startResn": cur[0][1].title(),
             "startResi": cur[0][0],
             "endResn": cur[-1][1].title(),
@@ -1298,7 +1300,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
                     "humanBcheSampleCount": len(g_bche["ic50s"]),
                     "selectivityFoldOverBche": ratio_exact(g_bche["ic50s"], g_ache["ic50s"]),
                     "mechanismClass": "Reversible competitive inhibitor (debated nAChR PAM)",
-                    "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human α4β2/α7 nAChRs was not reproduced in Kowal et al. (2018; full citation metadata not bundled).",
+                    "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human α4β2/α7 nAChRs was not reproduced in Kowal et al. (2018, PMID:29669164).",
                 },
                 {
                     "name": "Rivastigmine",
@@ -1312,7 +1314,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
                     "humanBcheSampleCount": len(r_bche["ic50s"]),
                     "selectivityFoldOverBche": ratio_exact(r_bche["ic50s"], r_ache["ic50s"]),
                     "isCovalentTimeDependent": True,
-                    "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3×10³ M⁻¹min⁻¹ hAChE; ~9×10⁴ M⁻¹min⁻¹ hBChE; decarbamoylation t½ ~8–10 h, Bar-On et al. 2002 (full citation metadata not bundled)).",
+                    "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3×10³ M⁻¹min⁻¹ hAChE; ~9×10⁴ M⁻¹min⁻¹ hBChE, Bar-On et al. 2002, PMID:11888271; clinical human decarbamoylation t½ ~8–10 h per Exelon label).",
                     "mechanismClass": "Pseudo-irreversible carbamate (time-dependent)",
                     "note": "Carbamoylates Ser203; dual BChE inhibition has not shown consistent clinical superiority over donepezil in head-to-head RCTs.",
                 },
@@ -1342,7 +1344,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
             "rawCountAche": d_ache["rawIc50Count"],
             "sampleCountBche": len(d_bche["ic50s"]),
             "rawCountBche": d_bche["rawIc50Count"],
-            "dedupNote": f"Full paginated {chembl_version} query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. This can also collapse independent studies reporting the same value, biasing medians toward repeated values; these are not meta-analytic estimates. Pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
+            "dedupNote": f"Full paginated {chembl_version} query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. This can also collapse independent studies reporting the same value, under-weighting repeated values (biasing medians away from frequently reported values); these are not meta-analytic estimates. Pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
             "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE is primarily associated with loss of aromatic PAS & mid-gorge anchors in BChE: Trp286→Ala277 (eliminates indanone π–π stack), Tyr337→Ala328 (eliminates N14+ cation–π & HOH931 bridge), Tyr124→Gln119, and Tyr72→Asn68. BChE residue numbers use mature numbering (UniProt P06276 − 28). Acyl-pocket substitutions (Phe295/297→Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
             "covalentCaveat": "Rivastigmine is a time-dependent covalent carbamate; apparent IC50 values vary dramatically with pre-incubation time and cannot be directly equated to reversible equilibrium binding constants (use kinact/Ki).",
             "assays": d_ache["samples"],
@@ -1511,6 +1513,26 @@ def compile_literature() -> list[dict[str, Any]]:
             "takeaway": "CALM-AD RCT: donepezil was no more effective than placebo for clinically significant agitation or aggression in Alzheimer's disease.",
             "summary": "Howard et al. (CALM-AD, New England Journal of Medicine 2007) conducted a randomized, double-blind, placebo-controlled trial in patients with Alzheimer's disease and clinically significant agitation, finding no meaningful benefit of donepezil over placebo for agitation or aggression.",
             "keywords": ["CALM-AD", "clinical trial", "RCT", "donepezil", "agitation", "aggression", "psychosis", "placebo", "Alzheimer"],
+        },
+        {
+            "pmid": "29669164",
+            "species": "Homo sapiens",
+            "studyType": "Electrophysiology Assay",
+            "regions": ["overview"],
+            "residues": [],
+            "takeaway": "Re-evaluation showing galantamine is not a positive allosteric modulator (PAM) of human α4β2 or α7 nicotinic acetylcholine receptors.",
+            "summary": "Kowal et al. (British Journal of Pharmacology 2018) tested galantamine across human α4β2 and α7 nicotinic acetylcholine receptors using electrophysiology and found no evidence that it acts as a positive allosteric modulator at clinically relevant concentrations, challenging a widely repeated secondary mechanism.",
+            "keywords": ["galantamine", "nAChR", "nicotinic", "PAM", "allosteric", "electrophysiology", "comparator"],
+        },
+        {
+            "pmid": "11888271",
+            "species": "Multi-species (hAChE / hBChE / Torpedo)",
+            "studyType": "Enzyme Kinetics & Crystallography",
+            "regions": ["catalytic_triad"],
+            "residues": ["SER203", "HIS447"],
+            "takeaway": "Kinetic and structural characterization of rivastigmine carbamoylation of cholinesterases (time-dependent pseudo-irreversible inhibition).",
+            "summary": "Bar-On et al. (Biochemistry 2002) measured the kinetics and crystal structure of rivastigmine reacting with cholinesterases, demonstrating time-dependent covalent carbamoylation of the catalytic serine (making apparent IC50 strongly dependent on pre-incubation time) and slow regeneration of the enzyme.",
+            "keywords": ["rivastigmine", "carbamate", "carbamoylation", "kinetics", "kinact", "covalent", "pseudo-irreversible", "comparator"],
         },
     ]
 

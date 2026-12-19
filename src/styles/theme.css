@@ -888,4 +888,9 @@ html, body, #app {
     min-height: 44px;
   }
   .pmid-inline { min-width: 44px; }
+  .stepper-citations .pmid-inline {
+    min-height: 28px;
+    min-width: auto;
+    padding: 2px 8px;
+  }
 }

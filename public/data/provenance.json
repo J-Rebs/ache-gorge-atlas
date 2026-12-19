@@ -1,6 +1,6 @@
 {
-  "builtUtc": "2026-12-19T21:43:27Z",
-  "fetchedUtc": "2026-12-19T15:15:39Z",
+  "builtUtc": "2026-12-19T22:57:00Z",
+  "fetchedUtc": "2026-12-19T22:57:00Z",
   "versions": {
     "pdbId": "4EY7",
     "chembl": "ChEMBL_37",
@@ -120,10 +120,10 @@
     },
     {
       "file": "pubmed_metadata.json",
-      "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=23035744,31176713,1678899,8506359,32096991,28503857,12197759,1517212,34546589,8122110,8608006,17914039&retmode=xml",
-      "bytes": 8574,
-      "sha256": "0c8e41739164193c3dd8c6e4fe0288fad114c1ae1cb60edcc7c22f6e60976a9c",
-      "note": "12 metadata records (no copyrighted full abstracts stored)"
+      "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=23035744,31176713,1678899,8506359,32096991,28503857,12197759,1517212,34546589,8122110,8608006,17914039,29669164,11888271&retmode=xml",
+      "bytes": 10193,
+      "sha256": "50caf2618e1bc23291a62e739bddfd8b80afdf36cbffa4134ab77baaec473383",
+      "note": "14 metadata records (no copyrighted full abstracts stored)"
     }
   ]
 }
