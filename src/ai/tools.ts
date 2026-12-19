@@ -498,21 +498,27 @@ export function searchLiterature(
 
   const scored = papers.map((p) => {
     let keywordScore = 0;
+    let matchedTokens = 0;
+    let residueHit = false;
     const titleLower = p.title.toLowerCase();
     const takeawayLower = p.keyTakeaway.toLowerCase();
     const summaryLower = (p.summary || '').toLowerCase();
     const keywordsLower = (p.keywords || []).join(' ').toLowerCase();
 
     for (const tok of tokens) {
+      const before = keywordScore;
       const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const plural = tok.length >= 5 && !tok.endsWith('s') ? 's?' : '';
       const rx = new RegExp(`\\b${escaped}${plural}\\b`, 'i');
       if (rx.test(titleLower)) keywordScore += 4;
       if (rx.test(takeawayLower)) keywordScore += 3;
       if (keywordsLower && rx.test(keywordsLower)) keywordScore += 3;
-      if (p.linkedResidues.some((r) => r.toLowerCase() === tok)) keywordScore += 5;
+      if (p.linkedResidues.some((r) => r.toLowerCase() === tok)) { keywordScore += 5; residueHit = true; }
       if (summaryLower && rx.test(summaryLower)) keywordScore += 2;
+      if (keywordScore > before) matchedTokens += 1;
     }
+    // A single incidental generic word is not enough evidence of relevance.
+    if (tokens.length >= 2 && matchedTokens < 2 && !residueHit) keywordScore = 0;
 
     // Only apply regionId boost when query is empty OR keyword matching already succeeded.
     let score = keywordScore;

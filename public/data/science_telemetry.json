@@ -38,21 +38,21 @@
         "name": "Galantamine",
         "chemblId": "CHEMBL659",
         "pubchemCid": 9651,
-        "humanAcheMedianIc50Nm": 1295.0,
+        "humanAcheMedianIc50Nm": 1300.0,
         "humanAcheIqrNm": [
-          608.83,
-          2265.0
+          700.0,
+          2900.0
         ],
-        "humanAcheSampleCount": 80,
-        "humanBcheMedianIc50Nm": 15600.0,
+        "humanAcheSampleCount": 51,
+        "humanBcheMedianIc50Nm": 14650.0,
         "humanBcheIqrNm": [
-          7650.0,
-          20700.0
+          7825.0,
+          21000.0
         ],
-        "humanBcheSampleCount": 49,
-        "selectivityFoldOverBche": 12.046332,
+        "humanBcheSampleCount": 38,
+        "selectivityFoldOverBche": 11.269231,
         "mechanismClass": "Reversible competitive inhibitor (debated nAChR PAM)",
-        "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human \u03b14\u03b22/\u03b17 nAChRs was not reproduced in Kowal et al. (2018)."
+        "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human \u03b14\u03b22/\u03b17 nAChRs was not reproduced in Kowal et al. (2018, PMID:29669164)."
       },
       {
         "name": "Rivastigmine",
@@ -60,19 +60,19 @@
         "pubchemCid": 77991,
         "humanAcheMedianIc50Nm": 3120.0,
         "humanAcheIqrNm": [
-          1540.0,
-          6330.0
+          1610.0,
+          8450.0
         ],
-        "humanAcheSampleCount": 51,
-        "humanBcheMedianIc50Nm": 301.0,
+        "humanAcheSampleCount": 29,
+        "humanBcheMedianIc50Nm": 529.0,
         "humanBcheIqrNm": [
-          121.47,
-          1320.0
+          153.82,
+          3762.5
         ],
-        "humanBcheSampleCount": 52,
-        "selectivityFoldOverBche": 0.096474,
+        "humanBcheSampleCount": 30,
+        "selectivityFoldOverBche": 0.169551,
         "isCovalentTimeDependent": true,
-        "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3\u00d710\u00b3 M\u207b\u00b9min\u207b\u00b9 hAChE; ~9\u00d710\u2074 M\u207b\u00b9min\u207b\u00b9 hBChE; decarbamoylation t\u00bd ~8\u201310 h, Bar-On et al. 2002).",
+        "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3\u00d710\u00b3 M\u207b\u00b9min\u207b\u00b9 hAChE; ~9\u00d710\u2074 M\u207b\u00b9min\u207b\u00b9 hBChE; decarbamoylation t\u00bd ~8\u201310 h, Bar-On et al. 2002, PMID:11888271).",
         "mechanismClass": "Pseudo-irreversible carbamate (time-dependent)",
         "note": "Carbamoylates Ser203; dual BChE inhibition has not shown consistent clinical superiority over donepezil in head-to-head RCTs."
       }
@@ -101,32 +101,32 @@
     "targetOrganism": "Homo sapiens",
     "targetName": "Human Acetylcholinesterase",
     "bcheTargetChemblId": "CHEMBL1914",
-    "humanAcheMedianIc50Nm": 18.0,
+    "humanAcheMedianIc50Nm": 24.85,
     "humanAcheIqrNm": [
-      10.0,
-      38.2
+      11.18,
+      53.03
     ],
     "humanAcheIc50RangeNm": [
       2.0,
       7560.0
     ],
-    "humanAcheKiNm": 20.5,
-    "humanAcheKiCount": 7,
-    "humanBcheMedianIc50Nm": 4800.0,
+    "humanAcheKiNm": 12.7,
+    "humanAcheKiCount": 5,
+    "humanBcheMedianIc50Nm": 5120.0,
     "humanBcheIqrNm": [
-      2957.5,
-      7480.0
+      3130.0,
+      7585.78
     ],
     "humanBcheIc50RangeNm": [
       14.0,
       15240.0
     ],
-    "selectivityFoldOverBche": 266.666667,
-    "sampleCountAche": 158,
+    "selectivityFoldOverBche": 206.036217,
+    "sampleCountAche": 76,
     "rawCountAche": 158,
-    "sampleCountBche": 92,
+    "sampleCountBche": 59,
     "rawCountBche": 92,
-    "dedupNote": "Full paginated ChEMBL_37 query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by (document, assay, type, value). Note pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
+    "dedupNote": "Full paginated ChEMBL_37 query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. Note pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
     "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE (~200 \u00c5\u00b3 wider gorge) is primarily driven by loss of aromatic PAS & mid-gorge anchors in BChE: Trp286\u2192Ala277 (eliminates indanone \u03c0\u2013\u03c0 stack), Tyr337\u2192Ala328 (eliminates N14+ cation\u2013\u03c0 & HOH931 bridge), Tyr124\u2192Gln119, and Tyr72\u2192Asn68. Acyl-pocket substitutions (Phe295/297\u2192Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
     "covalentCaveat": "Rivastigmine is a time-dependent covalent carbamate; apparent IC50 values vary dramatically with pre-incubation time and cannot be directly equated to reversible equilibrium binding constants (use kinact/Ki).",
     "assays": [
@@ -150,15 +150,15 @@
       },
       {
         "type": "IC50",
-        "valueNm": 16.0,
-        "pchembl": "7.80",
-        "description": "Inhibitory concentration against acetylcholinesterase (AChE) from human erythrocytes"
+        "valueNm": 8.0,
+        "pchembl": "8.10",
+        "description": "Inhibition against Acetylcholinesterase (AChE)"
       },
       {
         "type": "IC50",
         "valueNm": 8.0,
         "pchembl": "8.10",
-        "description": "Inhibition against Acetylcholinesterase (AChE)"
+        "description": "Compound was evaluated for the inhibition of acetylcholinesterase (AChE) in human erythrocytes"
       }
     ]
   },

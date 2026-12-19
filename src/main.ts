@@ -1498,7 +1498,7 @@ async function boot(): Promise<void> {
     });
     const matchedWater = structure.waters.find((w) => q.includes(w.id.toLowerCase()));
 
-    if (q.includes('compar') || q.includes('galantamine') || q.includes('rivastigmine') || q.includes('ic50')) {
+    if ((!matchedRes && q.includes('compar')) || q.includes('galantamine') || q.includes('rivastigmine') || q.includes('ic50')) {
       state.dockTab = 'chemistry';
       state.dockCollapsed = false;
       renderBottomDock();

@@ -1041,7 +1041,7 @@ def iqr(vals: list[float]) -> list[float] | None:
 def extract_human_activities_dedup(path: Path, target_chembl_id: str) -> dict[str, Any]:
     """
     Strictly filter full paginated ChEMBL records by exact target_chembl_id AND Homo sapiens,
-    deduplicating exact (document, assay, type, value) entries.
+    collapsing identical (type, value) entries that recur across documents (re-quoted reference values).
     """
     acts = json.loads(path.read_text(encoding="utf-8")).get("activities", [])
     seen: set[tuple[Any, Any, str, float]] = set()
@@ -1080,7 +1080,9 @@ def extract_human_activities_dedup(path: Path, target_chembl_id: str) -> dict[st
         if typ == "IC50":
             raw_ic50 += 1
 
-        dedup_key = (a.get("document_chembl_id"), a.get("assay_chembl_id"), typ, round(val, 4))
+        # Re-quoted reference values recur across documents; collapse identical (type, value) pairs
+        # to one representative so literature pseudoreplication does not bias medians.
+        dedup_key = (typ, round(val, 4))
         if dedup_key in seen:
             continue
         seen.add(dedup_key)
@@ -1231,7 +1233,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
                     "humanBcheSampleCount": len(g_bche["ic50s"]),
                     "selectivityFoldOverBche": ratio_exact(g_bche["ic50s"], g_ache["ic50s"]),
                     "mechanismClass": "Reversible competitive inhibitor (debated nAChR PAM)",
-                    "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human α4β2/α7 nAChRs was not reproduced in Kowal et al. (2018).",
+                    "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human α4β2/α7 nAChRs was not reproduced in Kowal et al. (2018, PMID:29669164).",
                 },
                 {
                     "name": "Rivastigmine",
@@ -1245,7 +1247,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
                     "humanBcheSampleCount": len(r_bche["ic50s"]),
                     "selectivityFoldOverBche": ratio_exact(r_bche["ic50s"], r_ache["ic50s"]),
                     "isCovalentTimeDependent": True,
-                    "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3×10³ M⁻¹min⁻¹ hAChE; ~9×10⁴ M⁻¹min⁻¹ hBChE; decarbamoylation t½ ~8–10 h, Bar-On et al. 2002).",
+                    "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3×10³ M⁻¹min⁻¹ hAChE; ~9×10⁴ M⁻¹min⁻¹ hBChE; decarbamoylation t½ ~8–10 h, Bar-On et al. 2002, PMID:11888271).",
                     "mechanismClass": "Pseudo-irreversible carbamate (time-dependent)",
                     "note": "Carbamoylates Ser203; dual BChE inhibition has not shown consistent clinical superiority over donepezil in head-to-head RCTs.",
                 },
@@ -1275,7 +1277,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
             "rawCountAche": d_ache["rawIc50Count"],
             "sampleCountBche": len(d_bche["ic50s"]),
             "rawCountBche": d_bche["rawIc50Count"],
-            "dedupNote": f"Full paginated {chembl_version} query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by (document, assay, type, value). Note pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
+            "dedupNote": f"Full paginated {chembl_version} query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. Note pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
             "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE (~200 Å³ wider gorge) is primarily driven by loss of aromatic PAS & mid-gorge anchors in BChE: Trp286→Ala277 (eliminates indanone π–π stack), Tyr337→Ala328 (eliminates N14+ cation–π & HOH931 bridge), Tyr124→Gln119, and Tyr72→Asn68. Acyl-pocket substitutions (Phe295/297→Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
             "covalentCaveat": "Rivastigmine is a time-dependent covalent carbamate; apparent IC50 values vary dramatically with pre-incubation time and cannot be directly equated to reversible equilibrium binding constants (use kinact/Ki).",
             "assays": d_ache["samples"],
