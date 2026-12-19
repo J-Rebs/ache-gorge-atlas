@@ -1061,6 +1061,15 @@ def extract_human_activities_dedup(path: Path, target_chembl_id: str) -> dict[st
         typ = a.get("standard_type")
         if typ not in ("IC50", "Ki"):
             continue
+        # Quality filters: drop ChEMBL-flagged invalid values, ADME-type assays, and assays
+        # misassigned to CHEMBL220 whose description is really BChE or amyloid aggregation.
+        if a.get("data_validity_comment"):
+            continue
+        if a.get("assay_type") == "A":
+            continue
+        desc_l = (a.get("assay_description") or "").lower()
+        if target_chembl_id == "CHEMBL220" and any(k in desc_l for k in ("butyrylcholinesterase", "bche", "amyloid", "aggregation")):
+            continue
         try:
             val = float(val_str)
         except ValueError:

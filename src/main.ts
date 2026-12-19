@@ -866,7 +866,7 @@ async function boot(): Promise<void> {
           </div>
           <div class="kpi-card">
             <div class="kpi-label">BChE Selectivity</div>
-            <div class="kpi-value">${b.selectivityFoldOverBche ? `${b.selectivityFoldOverBche}×` : '—'}</div>
+            <div class="kpi-value">${b.selectivityFoldOverBche ? `${Math.round(b.selectivityFoldOverBche)}×` : '—'}</div>
             <div class="kpi-sub">BChE ${b.humanBcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountBche})</div>
           </div>
           <div class="kpi-card">

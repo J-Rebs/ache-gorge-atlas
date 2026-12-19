@@ -269,7 +269,7 @@ export class LfmClient {
       });
       return hits.length > 0
         ? { ok: true, papers: hits.map((p) => ({ pmid: p.pmid, year: p.year, journal: p.journal, title: p.title, takeaway: p.keyTakeaway })) }
-        : { ok: true, papers: [], out_of_scope: true, note: 'No matching papers in the local 10-paper bundle. Do NOT invent citations.' };
+        : { ok: true, papers: [], out_of_scope: true, note: 'No matching papers in the local ${this.literature.length}-paper bundle. Do NOT invent citations.' };
     }
 
     if (name === 'get_science_data') {

@@ -492,6 +492,10 @@ export function searchLiterature(
     .map((t) => t.replace(/^-+|-+$/g, ''))
     .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 
+  // Non-empty query that reduces to only stop words / short tokens must NOT fall through to a region-only lookup.
+  const regionOnly = query.trim() === '';
+  if (tokens.length === 0 && !regionOnly) return [];
+
   const scored = papers.map((p) => {
     let keywordScore = 0;
     const titleLower = p.title.toLowerCase();
@@ -513,7 +517,7 @@ export function searchLiterature(
     // Only apply regionId boost when query is empty OR keyword matching already succeeded.
     let score = keywordScore;
     if (regionId && p.linkedRegions.includes(regionId)) {
-      if (tokens.length === 0 || keywordScore > 0) {
+      if (regionOnly || keywordScore > 0) {
         score += 5;
       }
     }
@@ -522,7 +526,7 @@ export function searchLiterature(
 
   scored.sort((a, b) => b.score - a.score);
   return scored
-    .filter((s) => (tokens.length === 0 ? s.score > 0 : s.keywordScore >= 3))
+    .filter((s) => (regionOnly ? s.score > 0 : s.keywordScore >= 3))
     .slice(0, limit)
     .map((s) => s.paper);
 }
