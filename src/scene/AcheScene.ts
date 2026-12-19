@@ -19,6 +19,9 @@ interface Palette {
   backboneSheet: number;
   backboneCoil: number;
   backboneOpacity: number;
+  dimerColor: number;
+  disulfideColor: number;
+  glycanColor: number;
   gorgeTint: number;
   gorgeOpacity: number;
   ligandCarbon: number;
@@ -32,6 +35,8 @@ interface Palette {
   piStack: number;
   cationPi: number;
   triadRelay: number;
+  triadPerturbed: number;
+  stericWall: number;
   roles: Record<ResidueRole, number>;
   hemiSky: number;
   hemiGround: number;
@@ -39,12 +44,22 @@ interface Palette {
   rimLight: number;
 }
 
+const CPK_COLORS = {
+  C: 0x5c6670,
+  N: 0x3050f8,
+  O: 0xd92b2b,
+  S: 0xd4af37,
+};
+
 const PALETTES: Record<ThemeKey, Palette> = {
   'verde-light': {
     backboneHelix: 0xc2d3c4,
     backboneSheet: 0xd8d0be,
     backboneCoil: 0xd5d8cf,
     backboneOpacity: 0.42,
+    dimerColor: 0xaab9ae,
+    disulfideColor: 0xc99c2e,
+    glycanColor: 0xd68c45,
     gorgeTint: 0x3c845f,
     gorgeOpacity: 0.14,
     ligandCarbon: 0x0f5132,
@@ -58,6 +73,8 @@ const PALETTES: Record<ThemeKey, Palette> = {
     piStack: 0x753137,
     cationPi: 0xb87629,
     triadRelay: 0x8f2d36,
+    triadPerturbed: 0xb4622b,
+    stericWall: 0x6f7770,
     roles: {
       pas: 0x1f6b48,
       gorge: 0x5c7f6b,
@@ -76,6 +93,9 @@ const PALETTES: Record<ThemeKey, Palette> = {
     backboneSheet: 0x59574b,
     backboneCoil: 0x3f4740,
     backboneOpacity: 0.32,
+    dimerColor: 0x4c5850,
+    disulfideColor: 0xebd07b,
+    glycanColor: 0xf0a663,
     gorgeTint: 0x6dd69d,
     gorgeOpacity: 0.11,
     ligandCarbon: 0x77e0a8,
@@ -89,6 +109,8 @@ const PALETTES: Record<ThemeKey, Palette> = {
     piStack: 0xffb3b5,
     cationPi: 0xe8c17c,
     triadRelay: 0xff8a8f,
+    triadPerturbed: 0xf4a261,
+    stericWall: 0x8e9990,
     roles: {
       pas: 0x78cfa0,
       gorge: 0x8fb8a1,
@@ -107,11 +129,14 @@ const PALETTES: Record<ThemeKey, Palette> = {
     backboneSheet: 0xd9d2c4,
     backboneCoil: 0xcfd3da,
     backboneOpacity: 0.42,
+    dimerColor: 0xb1bcc9,
+    disulfideColor: 0xc79928,
+    glycanColor: 0xd68c45,
     gorgeTint: 0x2c4a6e,
     gorgeOpacity: 0.13,
     ligandCarbon: 0x123356,
     ligandHighlight: 0x2b5f94,
-    nitrogen: 0x1c6950,
+    nitrogen: 0x235fa4, // Distinct cobalt-blue N even in Azulejo theme
     oxygen: 0x9a3d2b,
     sulfur: 0xb88628,
     water: 0x3a87b3,
@@ -120,6 +145,8 @@ const PALETTES: Record<ThemeKey, Palette> = {
     piStack: 0x946218,
     cationPi: 0x7c4f99,
     triadRelay: 0xa12e2e,
+    triadPerturbed: 0xb4622b,
+    stericWall: 0x6c727a,
     roles: {
       pas: 0x1c4573,
       gorge: 0x4f6d8c,
@@ -138,11 +165,14 @@ const PALETTES: Record<ThemeKey, Palette> = {
     backboneSheet: 0x5c5342,
     backboneCoil: 0x41474f,
     backboneOpacity: 0.34,
+    dimerColor: 0x4a5766,
+    disulfideColor: 0xe8c17c,
+    glycanColor: 0xf0a663,
     gorgeTint: 0x8cb8ef,
     gorgeOpacity: 0.11,
     ligandCarbon: 0x9dc4f5,
     ligandHighlight: 0xcde3ff,
-    nitrogen: 0x88dbb1,
+    nitrogen: 0x6ba6ff,
     oxygen: 0xf09286,
     sulfur: 0xe8c17c,
     water: 0x6ec3eb,
@@ -151,6 +181,8 @@ const PALETTES: Record<ThemeKey, Palette> = {
     piStack: 0xe8c17c,
     cationPi: 0xc5a2eb,
     triadRelay: 0xff8d87,
+    triadPerturbed: 0xf4a261,
+    stericWall: 0x8d95a0,
     roles: {
       pas: 0x8fb8ef,
       gorge: 0x8ba6c4,
@@ -166,6 +198,16 @@ const PALETTES: Record<ThemeKey, Palette> = {
   },
 };
 
+const ALL_INTERACTION_TYPES: InteractionType[] = [
+  'hbond',
+  'water_bridge',
+  'pi_stack',
+  'cation_pi',
+  'triad_relay',
+  'triad_perturbed',
+  'steric_wall',
+];
+
 const ROLE_BADGES: Record<ResidueRole, string> = {
   pas: 'PAS Rim',
   gorge: 'Gorge Wall',
@@ -179,17 +221,18 @@ interface LabelAnchor {
   id: string;
   text: string;
   sub?: string;
-  kind: 'residue' | 'water' | 'distance';
+  kind: 'residue' | 'water' | 'distance' | 'charge';
   worldPos: THREE.Vector3;
-  el: HTMLDivElement;
+  el: HTMLButtonElement;
   visible: boolean;
+  selection?: SceneSelection;
 }
 
 interface ResidueGroupBundle {
   record: ResidueRecord;
   group: THREE.Group;
-  materials: THREE.MeshStandardMaterial[];
-  baseColors: THREE.Color[];
+  atomEntries: { elem: string; mat: THREE.MeshStandardMaterial }[];
+  bondEntries: { mat: THREE.MeshStandardMaterial }[];
   highlighted: boolean;
 }
 
@@ -227,6 +270,8 @@ export class AcheScene {
   private rimLight: THREE.DirectionalLight;
 
   private backboneGroup = new THREE.Group();
+  private dimerGroup = new THREE.Group();
+  private ptmGroup = new THREE.Group();
   private gorgeGroup = new THREE.Group();
   private residueGroup = new THREE.Group();
   private ligandGroup = new THREE.Group();
@@ -234,6 +279,9 @@ export class AcheScene {
   private interactionGroup = new THREE.Group();
 
   private backboneMats: { ss: 'H' | 'E' | 'C'; mat: THREE.MeshPhysicalMaterial }[] = [];
+  private dimerMat: THREE.MeshPhysicalMaterial | null = null;
+  private disulfideMats: THREE.MeshStandardMaterial[] = [];
+  private glycanMats: THREE.MeshStandardMaterial[] = [];
   private gorgeMat: THREE.MeshPhysicalMaterial | null = null;
   private residueBundles = new Map<string, ResidueGroupBundle>();
   private ligandAtoms: LigandAtomBundle[] = [];
@@ -255,12 +303,14 @@ export class AcheScene {
     showGorgeSurface: true,
     showLabels: true,
     showBackbone: true,
+    showDimer: false,
+    showPtms: false,
+    cpkColors: false,
   };
   private highlightedResidues = new Set<string>();
   private highlightedMoieties = new Set<Exclude<MoietyId, 'linker'>>(['indanone', 'piperidine', 'benzyl']);
-  private activeInteractionTypes = new Set<InteractionType>(['hbond', 'water_bridge', 'pi_stack', 'cation_pi', 'triad_relay']);
+  private activeInteractionTypes = new Set<InteractionType>(ALL_INTERACTION_TYPES);
 
-  // Smooth camera transition
   private animActive = false;
   private animStart = 0;
   private animDuration = 1100;
@@ -310,12 +360,11 @@ export class AcheScene {
     this.controls.dampingFactor = 0.065;
     this.controls.autoRotateSpeed = 0.85;
     this.controls.minDistance = 5;
-    this.controls.maxDistance = 120;
+    this.controls.maxDistance = 135;
     this.controls.addEventListener('start', () => {
       this.animActive = false;
     });
 
-    // 3-point warm studio lighting
     this.hemiLight = new THREE.HemisphereLight(0xfffaf0, 0xcfdac8, 1.05);
     this.scene.add(this.hemiLight);
 
@@ -327,7 +376,9 @@ export class AcheScene {
     this.rimLight.position.set(-28, -12, -24);
     this.scene.add(this.rimLight);
 
+    this.scene.add(this.dimerGroup);
     this.scene.add(this.backboneGroup);
+    this.scene.add(this.ptmGroup);
     this.scene.add(this.gorgeGroup);
     this.scene.add(this.residueGroup);
     this.scene.add(this.ligandGroup);
@@ -335,6 +386,8 @@ export class AcheScene {
     this.scene.add(this.interactionGroup);
 
     this.buildBackbone();
+    this.buildDimer();
+    this.buildPtms();
     this.buildGorgeTunnel();
     this.buildResidues();
     this.buildLigand();
@@ -360,6 +413,10 @@ export class AcheScene {
     this.animate();
   }
 
+  private prefersReducedMotion(): boolean {
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   private toVec3(v: Vec3): THREE.Vector3 {
     return new THREE.Vector3(v[0], v[1], v[2]);
   }
@@ -380,12 +437,57 @@ export class AcheScene {
     return mesh;
   }
 
+  /** Build single, double (parallel twin cylinders), or aromatic (core + dashed side rail) bond geometry. */
+  private addTypedBond(
+    parent: THREE.Group,
+    p1: THREE.Vector3,
+    p2: THREE.Vector3,
+    radius: number,
+    order: number,
+    mat: THREE.Material,
+    selection?: SceneSelection,
+  ): void {
+    const axis = new THREE.Vector3().subVectors(p2, p1).normalize();
+    const up = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const perp = new THREE.Vector3().crossVectors(axis, up).normalize();
+
+    const attach = (m: THREE.Mesh) => {
+      if (selection) {
+        m.userData.selection = selection;
+        this.pickables.push(m);
+      }
+      parent.add(m);
+    };
+
+    if (order >= 2) {
+      const off = radius * 0.85;
+      const a1 = p1.clone().addScaledVector(perp, off);
+      const b1 = p2.clone().addScaledVector(perp, off);
+      const a2 = p1.clone().addScaledVector(perp, -off);
+      const b2 = p2.clone().addScaledVector(perp, -off);
+      attach(this.buildCylinderBetween(a1, b1, radius * 0.65, mat, 8));
+      attach(this.buildCylinderBetween(a2, b2, radius * 0.65, mat, 8));
+      return;
+    }
+
+    // Main bond shaft
+    attach(this.buildCylinderBetween(p1, p2, radius * (order === 1.5 ? 0.88 : 1.0), mat, 10));
+
+    // Subtle secondary aromatic partial rail
+    if (order === 1.5) {
+      const off = radius * 1.15;
+      const len = p1.distanceTo(p2);
+      const a = p1.clone().addScaledVector(axis, len * 0.16).addScaledVector(perp, off);
+      const b = p2.clone().addScaledVector(axis, -len * 0.16).addScaledVector(perp, off);
+      attach(this.buildCylinderBetween(a, b, radius * 0.36, mat, 6));
+    }
+  }
+
   private buildBackbone(): void {
     const pal = PALETTES[this.theme];
     const pts = this.data.backbone;
     if (pts.length < 4) return;
 
-    // Group contiguous secondary-structure runs for distinct subtle tinting
     let runStart = 0;
     while (runStart < pts.length - 1) {
       const ss = pts[runStart].ss;
@@ -407,12 +509,85 @@ export class AcheScene {
           opacity: pal.backboneOpacity,
           depthWrite: false,
         });
-        const mesh = new THREE.Mesh(tube, mat);
-        this.backboneGroup.add(mesh);
+        this.backboneGroup.add(new THREE.Mesh(tube, mat));
         this.backboneMats.push({ ss, mat });
       }
       runStart = runEnd;
     }
+  }
+
+  private buildDimer(): void {
+    const pts = this.data.dimerBackbone ?? [];
+    if (pts.length < 4) return;
+    const pal = PALETTES[this.theme];
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => this.toVec3(p.pos)), false, 'catmullrom', 0.5);
+    const tube = new THREE.TubeGeometry(curve, Math.min(900, pts.length * 2), 0.34, 6, false);
+    this.dimerMat = new THREE.MeshPhysicalMaterial({
+      color: pal.dimerColor,
+      roughness: 0.78,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    this.dimerGroup.add(new THREE.Mesh(tube, this.dimerMat));
+    this.dimerGroup.visible = false;
+  }
+
+  private buildPtms(): void {
+    const pal = PALETTES[this.theme];
+    const ssGeom = new THREE.SphereGeometry(0.46, 14, 14);
+    for (const ds of this.data.disulfides ?? []) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: pal.disulfideColor,
+        roughness: 0.3,
+        metalness: 0.28,
+      });
+      const p1 = this.toVec3(ds.p1);
+      const p2 = this.toVec3(ds.p2);
+      const sel: SceneSelection = {
+        kind: 'residue',
+        id: ds.id,
+        title: `${ds.resA}–${ds.resB} Disulfide`,
+        badge: `S–S · ${ds.distance.toFixed(2)} Å`,
+        note: 'Conserved intramolecular disulfide bond stabilizing the α/β-hydrolase fold of human AChE.',
+      };
+      const s1 = new THREE.Mesh(ssGeom, mat);
+      s1.position.copy(p1);
+      s1.userData.selection = sel;
+      const s2 = new THREE.Mesh(ssGeom, mat);
+      s2.position.copy(p2);
+      s2.userData.selection = sel;
+      const cyl = this.buildCylinderBetween(p1, p2, 0.2, mat, 10);
+      cyl.userData.selection = sel;
+      this.ptmGroup.add(s1, s2, cyl);
+      this.pickables.push(s1, s2, cyl);
+      this.disulfideMats.push(mat);
+    }
+
+    const glyGeom = new THREE.DodecahedronGeometry(1.15, 0);
+    for (const g of this.data.glycans ?? []) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: pal.glycanColor,
+        roughness: 0.35,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const mesh = new THREE.Mesh(glyGeom, mat);
+      mesh.position.set(...g.pos);
+      mesh.userData.selection = {
+        kind: 'residue',
+        id: g.id,
+        title: `N-Glycan · ${g.name}`,
+        badge: `Chain ${g.chain} · ${g.atomCount} atoms`,
+        note: 'Carbohydrate moiety on human AChE (explains why recombinant expression uses HEK-293 cells rather than E. coli).',
+      } satisfies SceneSelection;
+      this.ptmGroup.add(mesh);
+      this.pickables.push(mesh);
+      this.glycanMats.push(mat);
+    }
+    this.ptmGroup.visible = false;
   }
 
   private buildGorgeTunnel(): void {
@@ -422,13 +597,11 @@ export class AcheScene {
     const radial = 24;
     const frames = curve.computeFrenetFrames(segments, false);
     const positions: number[] = [];
-    const uvs: number[] = [];
     const indices: number[] = [];
 
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
       const p = curve.getPointAt(t);
-      // Wide mouth at PAS (t=0), narrow aromatic bottleneck around t=0.45, chamber at CAS/triad (t=1)
       const r = 4.5 * Math.pow(1 - t, 1.8) + 2.6 + Math.sin(t * Math.PI * 1.15) * -0.55 + (t > 0.75 ? (t - 0.75) * 4.2 : 0);
       const n = frames.normals[i];
       const b = frames.binormals[i];
@@ -441,7 +614,6 @@ export class AcheScene {
           p.y + r * (cos * n.y + sin * b.y),
           p.z + r * (cos * n.z + sin * b.z),
         );
-        uvs.push(j / radial, t);
       }
     }
 
@@ -458,7 +630,6 @@ export class AcheScene {
 
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geom.setIndex(indices);
     geom.computeVertexNormals();
 
@@ -471,11 +642,16 @@ export class AcheScene {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const mesh = new THREE.Mesh(geom, this.gorgeMat);
-    this.gorgeGroup.add(mesh);
+    this.gorgeGroup.add(new THREE.Mesh(geom, this.gorgeMat));
   }
 
   private elementColor(elem: string, carbonFallback: number, pal: Palette): number {
+    if (this.layers.cpkColors) {
+      if (elem === 'N') return CPK_COLORS.N;
+      if (elem === 'O') return CPK_COLORS.O;
+      if (elem === 'S') return CPK_COLORS.S;
+      return CPK_COLORS.C;
+    }
     if (elem === 'N') return pal.nitrogen;
     if (elem === 'O') return pal.oxygen;
     if (elem === 'S') return pal.sulfur;
@@ -489,23 +665,22 @@ export class AcheScene {
 
     for (const res of this.data.residues) {
       const group = new THREE.Group();
-      const materials: THREE.MeshStandardMaterial[] = [];
-      const baseColors: THREE.Color[] = [];
-      const roleColor = pal.roles[res.role];
+      const atomEntries: { elem: string; mat: THREE.MeshStandardMaterial }[] = [];
+      const bondEntries: { mat: THREE.MeshStandardMaterial }[] = [];
+      const roleColor = this.layers.cpkColors ? CPK_COLORS.C : pal.roles[res.role];
 
       const selection: SceneSelection = {
         kind: 'residue',
         id: res.id,
-        title: res.label,
+        title: `${res.label} (P22303: ${res.resn}${res.uniprotResi})`,
         badge: ROLE_BADGES[res.role],
         note: res.note,
       };
 
       res.atoms.forEach((a) => {
         const isHet = a.elem === 'N' || a.elem === 'O' || a.elem === 'S';
-        const c = new THREE.Color(this.elementColor(a.elem, roleColor, pal));
         const mat = new THREE.MeshStandardMaterial({
-          color: c,
+          color: this.elementColor(a.elem, roleColor, pal),
           roughness: isHet ? 0.32 : 0.44,
           metalness: 0.06,
           transparent: true,
@@ -516,40 +691,33 @@ export class AcheScene {
         mesh.userData.selection = selection;
         group.add(mesh);
         this.pickables.push(mesh);
-        materials.push(mat);
-        baseColors.push(c);
+        atomEntries.push({ elem: a.elem, mat });
       });
 
-      res.bonds.forEach(([i, j]) => {
+      res.bonds.forEach(([i, j, order]) => {
         const ai = res.atoms[i];
         const aj = res.atoms[j];
-        const c = new THREE.Color(roleColor);
         const mat = new THREE.MeshStandardMaterial({
-          color: c,
+          color: roleColor,
           roughness: 0.48,
           metalness: 0.04,
           transparent: true,
           opacity: 0.9,
         });
-        const cyl = this.buildCylinderBetween(this.toVec3(ai.pos), this.toVec3(aj.pos), 0.11, mat, 8);
-        cyl.userData.selection = selection;
-        group.add(cyl);
-        this.pickables.push(cyl);
-        materials.push(mat);
-        baseColors.push(c);
+        this.addTypedBond(group, this.toVec3(ai.pos), this.toVec3(aj.pos), 0.11, order ?? 1, mat, selection);
+        bondEntries.push({ mat });
       });
 
       this.residueGroup.add(group);
       this.residueBundles.set(res.id, {
         record: res,
         group,
-        materials,
-        baseColors,
+        atomEntries,
+        bondEntries,
         highlighted: false,
       });
 
-      // Projected 2D label anchor
-      this.addLabelAnchor(res.id, res.label, ROLE_BADGES[res.role], 'residue', this.toVec3(res.center));
+      this.addLabelAnchor(res.id, res.label, ROLE_BADGES[res.role], 'residue', this.toVec3(res.center), selection);
     }
   }
 
@@ -558,7 +726,6 @@ export class AcheScene {
     const lig = this.data.ligand;
     const sphereC = new THREE.SphereGeometry(0.36, 20, 20);
     const sphereHet = new THREE.SphereGeometry(0.42, 20, 20);
-
     const moietyMap = new Map(lig.moieties.map((m) => [m.id, m]));
 
     lig.atoms.forEach((a) => {
@@ -575,42 +742,46 @@ export class AcheScene {
       mesh.position.set(...a.pos);
 
       const mInfo = mId === 'linker' ? moietyMap.get('piperidine') : moietyMap.get(mId);
-      mesh.userData.selection = {
+      const extraTag = a.formalCharge ? ' (+1 at pH 7.4)' : a.chirality ? ` (${a.chirality}-chiral)` : '';
+      const sel: SceneSelection = {
         kind: 'moiety',
         id: mId,
-        title: mInfo ? mInfo.name : 'Donepezil',
-        badge: `E20 · ${a.name}`,
+        title: mInfo ? mInfo.name : '(R)-Donepezil',
+        badge: `E20 · ${a.name}${extraTag}`,
         note: mInfo ? mInfo.description : 'Dual-site reversible inhibitor spanning the AChE aromatic gorge.',
-      } satisfies SceneSelection;
+      };
+      mesh.userData.selection = sel;
 
       this.ligandGroup.add(mesh);
       this.pickables.push(mesh);
       this.ligandAtoms.push({ moiety: mId, elem: a.elem, mat });
+
+      // Crisp +1 formal charge badge on protonated piperidine N14+
+      if (a.formalCharge === 1) {
+        this.addLabelAnchor('charge_n14', 'N14⁺', undefined, 'charge', this.toVec3(a.pos).add(new THREE.Vector3(0, 0.72, 0)), sel);
+      }
     });
 
-    lig.bonds.forEach(([i, j]) => {
+    lig.bonds.forEach(([i, j, order]) => {
       const ai = lig.atoms[i];
       const aj = lig.atoms[j];
       const mId = ai.moiety === aj.moiety ? (ai.moiety ?? 'linker') : (ai.moiety ?? aj.moiety ?? 'linker');
       const mat = new THREE.MeshStandardMaterial({
-        color: pal.ligandCarbon,
+        color: this.layers.cpkColors ? CPK_COLORS.C : pal.ligandCarbon,
         roughness: 0.24,
         metalness: 0.12,
         transparent: true,
         opacity: 1.0,
       });
-      const cyl = this.buildCylinderBetween(this.toVec3(ai.pos), this.toVec3(aj.pos), 0.18, mat, 12);
       const mInfo = mId === 'linker' ? moietyMap.get('piperidine') : moietyMap.get(mId);
-      cyl.userData.selection = {
+      const sel: SceneSelection = {
         kind: 'moiety',
         id: mId,
-        title: mInfo ? mInfo.name : 'Donepezil',
-        badge: 'E20 · Donepezil',
+        title: mInfo ? mInfo.name : '(R)-Donepezil',
+        badge: 'E20 · (R)-Donepezil',
         note: mInfo ? mInfo.description : 'Dual-site reversible inhibitor spanning the AChE aromatic gorge.',
-      } satisfies SceneSelection;
-
-      this.ligandGroup.add(cyl);
-      this.pickables.push(cyl);
+      };
+      this.addTypedBond(this.ligandGroup, this.toVec3(ai.pos), this.toVec3(aj.pos), 0.18, order ?? 1, mat, sel);
       this.ligandBondMats.push({ moiety: mId, mat });
     });
   }
@@ -629,15 +800,16 @@ export class AcheScene {
         transparent: true,
         opacity: w.shell === 1 ? 0.92 : 0.62,
       });
-      const sphere = new THREE.Mesh(coreGeom, mat);
-      sphere.position.set(...w.pos);
-      sphere.userData.selection = {
+      const sel: SceneSelection = {
         kind: 'water',
         id: w.id,
         title: w.id,
         badge: w.shell === 1 ? 'Ordered Water · 1st Shell' : 'Solvent Relay · 2nd Shell',
         note: w.note,
-      } satisfies SceneSelection;
+      };
+      const sphere = new THREE.Mesh(coreGeom, mat);
+      sphere.position.set(...w.pos);
+      sphere.userData.selection = sel;
 
       const haloMat = new THREE.MeshBasicMaterial({
         color: pal.water,
@@ -648,13 +820,12 @@ export class AcheScene {
       const halo = new THREE.Mesh(haloGeom, haloMat);
       halo.position.copy(sphere.position);
 
-      this.waterGroup.add(sphere);
-      this.waterGroup.add(halo);
+      this.waterGroup.add(sphere, halo);
       this.pickables.push(sphere);
       this.waterBundles.set(w.id, { record: w, mat, haloMat });
 
       if (w.shell === 1) {
-        this.addLabelAnchor(w.id, w.id, 'water', 'water', this.toVec3(w.pos));
+        this.addLabelAnchor(w.id, w.id, 'water', 'water', this.toVec3(w.pos), sel);
       }
     }
   }
@@ -666,6 +837,8 @@ export class AcheScene {
       case 'pi_stack': return pal.piStack;
       case 'cation_pi': return pal.cationPi;
       case 'triad_relay': return pal.triadRelay;
+      case 'triad_perturbed': return pal.triadPerturbed;
+      case 'steric_wall': return pal.stericWall;
     }
   }
 
@@ -681,8 +854,8 @@ export class AcheScene {
       const p1 = this.toVec3(ix.p1);
       const p2 = this.toVec3(ix.p2);
       const dist = p1.distanceTo(p2);
-      const dashLen = 0.28;
-      const gapLen = 0.22;
+      const dashLen = ix.type === 'steric_wall' ? 0.18 : 0.28;
+      const gapLen = ix.type === 'steric_wall' ? 0.34 : 0.22;
       const step = dashLen + gapLen;
       const dir = new THREE.Vector3().subVectors(p2, p1).normalize();
       const count = Math.max(2, Math.floor(dist / step));
@@ -694,15 +867,13 @@ export class AcheScene {
         const mat = new THREE.MeshBasicMaterial({
           color,
           transparent: true,
-          opacity: 0.9,
+          opacity: ix.type === 'steric_wall' ? 0.52 : 0.9,
         });
-        const radius = ix.type === 'pi_stack' ? 0.065 : 0.055;
-        const seg = this.buildCylinderBetween(a, b, radius, mat, 6);
-        group.add(seg);
+        const radius = ix.type === 'pi_stack' ? 0.065 : 0.052;
+        group.add(this.buildCylinderBetween(a, b, radius, mat, 6));
         dashedMats.push(mat);
       }
 
-      // Add translucent π-stack / cation-π ring discs for dramatic visual clarity
       if (ix.type === 'pi_stack' && ix.n1 && ix.n2) {
         const discGeom = new THREE.RingGeometry(0.1, 1.32, 28);
         [
@@ -741,10 +912,10 @@ export class AcheScene {
       this.interactionGroup.add(group);
       this.interactionBundles.push({ record: ix, group, dashedMats, discMats });
 
-      // Midpoint distance callout for major contacts
-      if (['hb_phe295_o24', 'wb_n14_hoh931', 'wb_hoh931_tyr337', 'pi_indanone_trp286', 'pi_benzyl_trp86', 'triad_his447_glu334'].includes(ix.id)) {
+      if (['hb_phe295_o24', 'wb_n14_hoh931', 'wb_hoh931_tyr337', 'pi_indanone_trp286', 'pi_benzyl_trp86', 'triad_his447_glu334', 'triad_ser203_his447', 'hb_ser203_ala204'].includes(ix.id)) {
         const mid = p1.clone().add(p2).multiplyScalar(0.5);
-        this.addLabelAnchor(`dist_${ix.id}`, `${ix.distance.toFixed(2)} Å`, undefined, 'distance', mid);
+        const label = ix.planeDistance ? `${ix.planeDistance.toFixed(2)} Å∥` : `${ix.distance.toFixed(2)} Å`;
+        this.addLabelAnchor(`dist_${ix.id}`, label, undefined, 'distance', mid);
       }
     }
   }
@@ -753,10 +924,12 @@ export class AcheScene {
     id: string,
     text: string,
     sub: string | undefined,
-    kind: 'residue' | 'water' | 'distance',
+    kind: 'residue' | 'water' | 'distance' | 'charge',
     worldPos: THREE.Vector3,
+    selection?: SceneSelection,
   ): void {
-    const el = document.createElement('div');
+    const el = document.createElement('button');
+    el.type = 'button';
     el.className = `scene-label scene-label-${kind}`;
     el.textContent = text;
     if (sub && kind === 'residue') {
@@ -765,8 +938,18 @@ export class AcheScene {
       span.textContent = sub;
       el.appendChild(span);
     }
+    if (selection) {
+      el.setAttribute('aria-label', `Inspect ${selection.title}`);
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.callbacks.onSelect?.(selection);
+      });
+    } else {
+      el.tabIndex = -1;
+      el.style.pointerEvents = 'none';
+    }
     this.labelLayer.appendChild(el);
-    this.labelAnchors.push({ id, text, sub, kind, worldPos, el, visible: true });
+    this.labelAnchors.push({ id, text, sub, kind, worldPos, el, visible: true, selection });
   }
 
   applyTheme(theme: ThemeKey): void {
@@ -784,22 +967,22 @@ export class AcheScene {
       bm.mat.opacity = pal.backboneOpacity;
     }
 
+    if (this.dimerMat) this.dimerMat.color.setHex(pal.dimerColor);
+    for (const m of this.disulfideMats) m.color.setHex(pal.disulfideColor);
+    for (const m of this.glycanMats) m.color.setHex(pal.glycanColor);
+
     if (this.gorgeMat) {
       this.gorgeMat.color.setHex(pal.gorgeTint);
       this.gorgeMat.opacity = pal.gorgeOpacity;
     }
 
     for (const bundle of this.residueBundles.values()) {
-      const roleColor = new THREE.Color(pal.roles[bundle.record.role]);
-      bundle.record.atoms.forEach((a, idx) => {
-        const c = new THREE.Color(this.elementColor(a.elem, pal.roles[bundle.record.role], pal));
-        bundle.baseColors[idx] = c;
-        bundle.materials[idx].color.copy(c);
-      });
-      const atomCount = bundle.record.atoms.length;
-      for (let idx = atomCount; idx < bundle.materials.length; idx++) {
-        bundle.baseColors[idx] = roleColor.clone();
-        bundle.materials[idx].color.copy(roleColor);
+      const roleColor = this.layers.cpkColors ? CPK_COLORS.C : pal.roles[bundle.record.role];
+      for (const ae of bundle.atomEntries) {
+        ae.mat.color.setHex(this.elementColor(ae.elem, roleColor, pal));
+      }
+      for (const be of bundle.bondEntries) {
+        be.mat.color.setHex(roleColor);
       }
     }
 
@@ -824,38 +1007,43 @@ export class AcheScene {
     for (const [id, bundle] of this.residueBundles) {
       const active = !hasFilter || this.highlightedResidues.has(id);
       bundle.highlighted = active;
-      bundle.materials.forEach((mat) => {
-        mat.opacity = active ? 0.96 : 0.22;
-        mat.emissive.setHex(active && hasFilter ? pal.roles[bundle.record.role] : 0x000000);
-        mat.emissiveIntensity = active && hasFilter ? 0.22 : 0;
-      });
+      const roleColor = this.layers.cpkColors ? CPK_COLORS.C : pal.roles[bundle.record.role];
+      for (const ae of bundle.atomEntries) {
+        ae.mat.color.setHex(this.elementColor(ae.elem, roleColor, pal));
+        ae.mat.opacity = active ? 0.96 : 0.2;
+        ae.mat.emissive.setHex(active && hasFilter ? roleColor : 0x000000);
+        ae.mat.emissiveIntensity = active && hasFilter ? 0.18 : 0;
+      }
+      for (const be of bundle.bondEntries) {
+        be.mat.color.setHex(roleColor);
+        be.mat.opacity = active ? 0.92 : 0.18;
+      }
     }
 
     const activeMoieties = this.highlightedMoieties;
+    const ligBase = this.layers.cpkColors ? CPK_COLORS.C : pal.ligandCarbon;
+    const ligHi = this.layers.cpkColors ? CPK_COLORS.C : pal.ligandHighlight;
     for (const la of this.ligandAtoms) {
-      const isActive = la.moiety === 'linker'
-        ? activeMoieties.size > 0
-        : activeMoieties.has(la.moiety);
-      const base = this.elementColor(la.elem, isActive ? pal.ligandHighlight : pal.ligandCarbon, pal);
-      la.mat.color.setHex(base);
+      const isActive = la.moiety === 'linker' ? activeMoieties.size > 0 : activeMoieties.has(la.moiety);
+      la.mat.color.setHex(this.elementColor(la.elem, isActive ? ligHi : ligBase, pal));
       la.mat.opacity = isActive ? 1.0 : 0.34;
-      la.mat.emissive.setHex(isActive && activeMoieties.size < 3 ? pal.ligandHighlight : 0x000000);
-      la.mat.emissiveIntensity = isActive && activeMoieties.size < 3 ? 0.28 : 0;
+      la.mat.emissive.setHex(isActive && activeMoieties.size < 3 ? ligHi : 0x000000);
+      la.mat.emissiveIntensity = isActive && activeMoieties.size < 3 ? 0.25 : 0;
     }
     for (const lb of this.ligandBondMats) {
-      const isActive = lb.moiety === 'linker'
-        ? activeMoieties.size > 0
-        : activeMoieties.has(lb.moiety);
-      lb.mat.color.setHex(isActive ? pal.ligandHighlight : pal.ligandCarbon);
+      const isActive = lb.moiety === 'linker' ? activeMoieties.size > 0 : activeMoieties.has(lb.moiety);
+      lb.mat.color.setHex(isActive ? ligHi : ligBase);
       lb.mat.opacity = isActive ? 1.0 : 0.34;
-      lb.mat.emissive.setHex(isActive && activeMoieties.size < 3 ? pal.ligandHighlight : 0x000000);
-      lb.mat.emissiveIntensity = isActive && activeMoieties.size < 3 ? 0.22 : 0;
+      lb.mat.emissive.setHex(isActive && activeMoieties.size < 3 ? ligHi : 0x000000);
+      lb.mat.emissiveIntensity = isActive && activeMoieties.size < 3 ? 0.2 : 0;
     }
 
     this.ligandGroup.visible = this.layers.showLigand;
     this.waterGroup.visible = this.layers.showWaters;
     this.gorgeGroup.visible = this.layers.showGorgeSurface;
     this.backboneGroup.visible = this.layers.showBackbone;
+    this.dimerGroup.visible = this.layers.showDimer;
+    this.ptmGroup.visible = this.layers.showPtms;
     this.interactionGroup.visible = this.layers.showInteractions;
 
     for (const ib of this.interactionBundles) {
@@ -869,10 +1057,11 @@ export class AcheScene {
         (!usesWater || this.layers.showWaters);
     }
 
-    // Update label anchor visibility
     for (const a of this.labelAnchors) {
       if (!this.layers.showLabels) {
         a.visible = false;
+      } else if (a.kind === 'charge') {
+        a.visible = this.layers.showLigand;
       } else if (a.kind === 'residue') {
         a.visible = !hasFilter || this.highlightedResidues.has(a.id);
       } else if (a.kind === 'water') {
@@ -884,6 +1073,7 @@ export class AcheScene {
       }
       if (!a.visible) {
         a.el.style.opacity = '0';
+        a.el.style.visibility = 'hidden';
       }
     }
   }
@@ -891,7 +1081,7 @@ export class AcheScene {
   flyTo(pos: Vec3, target: Vec3, instant = false, durationMs = 1100): void {
     const destPos = this.toVec3(pos);
     const destTgt = this.toVec3(target);
-    if (instant) {
+    if (instant || this.prefersReducedMotion()) {
       this.camera.position.copy(destPos);
       this.controls.target.copy(destTgt);
       this.controls.update();
@@ -926,10 +1116,9 @@ export class AcheScene {
     if (matched.length === 0) return;
 
     this.highlightedResidues = new Set(matched);
-    this.activeInteractionTypes = new Set(['hbond', 'water_bridge', 'pi_stack', 'cation_pi', 'triad_relay']);
+    this.activeInteractionTypes = new Set(ALL_INTERACTION_TYPES);
     this.syncHighlights();
 
-    // Gently frame the selected residues
     const center = new THREE.Vector3();
     for (const id of matched) {
       const b = this.residueBundles.get(id);
@@ -944,16 +1133,10 @@ export class AcheScene {
 
   highlightMoiety(moietyId: Exclude<MoietyId, 'linker'>): void {
     this.highlightedMoieties = new Set([moietyId]);
-    if (!this.layers.showLigand) {
-      this.layers.showLigand = true;
-    }
-    if (moietyId === 'indanone') {
-      this.focusRegion('pas_entrance');
-    } else if (moietyId === 'piperidine') {
-      this.focusRegion('aromatic_gorge');
-    } else if (moietyId === 'benzyl') {
-      this.focusRegion('cas_choline_site');
-    }
+    if (!this.layers.showLigand) this.layers.showLigand = true;
+    if (moietyId === 'indanone') this.focusRegion('pas_entrance');
+    else if (moietyId === 'piperidine') this.focusRegion('aromatic_gorge');
+    else if (moietyId === 'benzyl') this.focusRegion('cas_choline_site');
   }
 
   setLayers(partial: Partial<SceneLayersState>): void {
@@ -970,15 +1153,14 @@ export class AcheScene {
   }
 
   setAutoRotate(enabled: boolean): void {
-    this.controls.autoRotate = enabled;
+    this.controls.autoRotate = enabled && !this.prefersReducedMotion();
   }
 
   zoomBy(factor: number): void {
     const offset = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
-    const currentDist = offset.length();
     const nextDist = Math.max(
       this.controls.minDistance,
-      Math.min(this.controls.maxDistance, currentDist * factor),
+      Math.min(this.controls.maxDistance, offset.length() * factor),
     );
     offset.normalize().multiplyScalar(nextDist);
     const dest = this.controls.target.clone().add(offset);
@@ -1028,9 +1210,7 @@ export class AcheScene {
     const moved = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
     if (moved > 5) return;
     const sel = this.pickAt(e.clientX, e.clientY);
-    if (sel) {
-      this.callbacks.onSelect?.(sel);
-    }
+    if (sel) this.callbacks.onSelect?.(sel);
   };
 
   private handlePointerLeave = (): void => {
@@ -1048,13 +1228,15 @@ export class AcheScene {
       const inFront = proj.z > -1 && proj.z < 1;
       const x = (proj.x * 0.5 + 0.5) * w;
       const y = (-proj.y * 0.5 + 0.5) * h;
-      const inBounds = x > 40 && x < w - 40 && y > 40 && y < h - 40;
+      const inBounds = x > 36 && x < w - 36 && y > 36 && y < h - 36;
       if (!inFront || !inBounds) {
         a.el.style.opacity = '0';
+        a.el.style.visibility = 'hidden';
         continue;
       }
       const dist = this.camera.position.distanceTo(a.worldPos);
-      const fade = a.kind === 'distance' ? (dist < 30 ? 0.96 : 0.0) : dist < 56 ? 0.92 : 0.35;
+      const fade = a.kind === 'distance' ? (dist < 30 ? 0.96 : 0.0) : a.kind === 'charge' ? (dist < 38 ? 0.98 : 0.0) : dist < 56 ? 0.94 : 0.35;
+      a.el.style.visibility = fade > 0.02 ? 'visible' : 'hidden';
       a.el.style.opacity = String(fade);
       a.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
@@ -1067,25 +1249,25 @@ export class AcheScene {
     const now = performance.now();
     if (this.animActive) {
       const t = Math.min(1, (now - this.animStart) / this.animDuration);
-      // Cubic ease-in-out
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       this.camera.position.lerpVectors(this.animFromPos, this.animToPos, e);
       this.controls.target.lerpVectors(this.animFromTarget, this.animToTarget, e);
       if (t >= 1) this.animActive = false;
     }
 
-    // Subtle organic breathing on first-shell waters & π-stack discs
-    const elapsed = this.clock.getElapsedTime();
-    let idx = 0;
-    for (const wb of this.waterBundles.values()) {
-      const base = wb.record.shell === 1 ? 0.19 : 0.09;
-      wb.haloMat.opacity = base + Math.sin(elapsed * 2.1 + idx) * 0.06;
-      idx++;
-    }
-    for (const ib of this.interactionBundles) {
-      ib.discMats.forEach((dm, j) => {
-        dm.opacity = 0.19 + Math.sin(elapsed * 1.8 + j) * 0.05;
-      });
+    if (!this.prefersReducedMotion()) {
+      const elapsed = this.clock.getElapsedTime();
+      let idx = 0;
+      for (const wb of this.waterBundles.values()) {
+        const base = wb.record.shell === 1 ? 0.19 : 0.09;
+        wb.haloMat.opacity = base + Math.sin(elapsed * 2.1 + idx) * 0.06;
+        idx++;
+      }
+      for (const ib of this.interactionBundles) {
+        ib.discMats.forEach((dm, j) => {
+          dm.opacity = 0.19 + Math.sin(elapsed * 1.8 + j) * 0.05;
+        });
+      }
     }
 
     this.controls.update();

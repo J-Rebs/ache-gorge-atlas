@@ -9,7 +9,7 @@
     "year": "2012",
     "url": "https://pubmed.ncbi.nlm.nih.gov/23035744/",
     "abstract": "Human acetylcholinesterase (AChE) is a significant target for therapeutic drugs. Here we present high resolution crystal structures of human AChE, alone and in complexes with drug ligands; donepezil, an Alzheimer's disease drug, binds differently to human AChE than it does to Torpedo AChE. These crystals of human AChE provide a more accurate platform for further drug development than previously available.",
-    "keyTakeaway": "Primary crystal structure report for PDB 4EY7 (human AChE\u2013donepezil, 2.35 \u00c5), revealing the dual-site binding span and water-mediated network.",
+    "keyTakeaway": "Primary crystal structure report for PDB 4EY7 (human AChE\u2013(R)-donepezil, 2.35 \u00c5), revealing the dual-site binding span and water-mediated network.",
     "linkedRegions": [
       "overview",
       "pas_entrance",
@@ -35,7 +35,7 @@
     "year": "1991",
     "url": "https://pubmed.ncbi.nlm.nih.gov/1678899/",
     "abstract": "The three-dimensional structure of acetylcholinesterase from Torpedo californica electric organ has been determined by x-ray analysis to 2.8 angstrom resolution. The form crystallized is the glycolipid-anchored homodimer that was purified subsequent to solubilization with a bacterial phosphatidylinositol-specific phospholipase C. The enzyme monomer is an alpha/beta protein that contains 537 amino acids. It consists of a 12-stranded mixed beta sheet surrounded by 14 alpha helices and bears a striking resemblance to several hydrolase structures including dienelactone hydrolase, serine carboxypeptidase-II, three neutral lipases, and haloalkane dehalogenase. The active site is unusual because it contains Glu, not Asp, in the Ser-His-acid catalytic triad and because the relation of the triad to the rest of the protein approximates a mirror image of that seen in the serine proteases. Furthermo",
-    "keyTakeaway": "Landmark first atomic structure of AChE (Torpedo californica) uncovering the deep, narrow 20 \u00c5 aromatic gorge.",
+    "keyTakeaway": "Landmark first atomic structure of AChE (Torpedo californica; triad Ser200/His440/Glu327) uncovering the deep, narrow 20 \u00c5 aromatic gorge.",
     "linkedRegions": [
       "overview",
       "aromatic_gorge",
@@ -82,7 +82,7 @@
     "year": "2020",
     "url": "https://pubmed.ncbi.nlm.nih.gov/32096991/",
     "abstract": "Donepezil is a second generation acetylcholinesterase (AChE) inhibitor for treatment of Alzheimer's disease (AD). AChE is important for neurotransmission at neuromuscular junctions and cholinergic brain synapses by hydrolyzing acetylcholine into acetate and choline. In vitro data support that donepezil is a reversible, mixed competitive and noncompetitive inhibitor of AChE. The experimental fact then suggests a more complex binding mechanism beyond the molecular view in X-ray models resolved at cryogenic temperatures that show a unique binding mode of donepezil in the active site of the enzyme. Aiming at clarifying the mechanism behind that mixed competitive and noncompetitive nature of the inhibitor, we have applied molecular dynamics (MD) simulations and docking and free-energy calculations to investigate microscopic details and energetics of donepezil association for conditions of sub",
-    "keyTakeaway": "Room-temperature crystallography and MD study demonstrating conformational flexibility and multiple binding modes of donepezil inside AChE.",
+    "keyTakeaway": "Room-temperature crystallography and MD study demonstrating conformational flexibility and mixed binding modes of donepezil inside AChE.",
     "linkedRegions": [
       "overview",
       "water_bridges",
@@ -106,7 +106,7 @@
     "year": "2017",
     "url": "https://pubmed.ncbi.nlm.nih.gov/28503857/",
     "abstract": "This review focuses on several recent developments concerning structure-function relationships in vertebrate acetylcholinesterase. These include studies on high-resolution structures of human acetylcholinesterase and its complexes; the first crystal structure of a snake venom acetylcholinesterase, in which open and closed states of the 'back door' are visualized; a powerful algorithm for redesigning proteins for enhanced expression in prokaryotic systems, as applied to human acetylcholinesterase, which has hitherto been an intractable target; in\u00a0situ implementation of 'click chemistry' in crystalline acetylcholinesterase, which yields novel insights into the steric and dynamic changes involved in the reaction within the active-site gorge; and a study that demonstrates the effect of crystallization conditions on ligand alignment within a protein complex, in this case the methylene blue-To",
-    "keyTakeaway": "Modern structural review synthesizing advances in human AChE inhibitor complexes, gorge plasticity, and drug design.",
+    "keyTakeaway": "Modern structural review synthesizing advances in human AChE inhibitor complexes, glycosylation/expression constraints, and gorge plasticity.",
     "linkedRegions": [
       "overview",
       "pas_entrance",
@@ -198,6 +198,7 @@
     "abstract": "The enzyme acetylcholinesterase generates a strong electrostatic field that can attract the cationic substrate acetylcholine to the active site. However, the long and narrow active site gorge seems inconsistent with the enzyme's high catalytic rate. A molecular dynamics simulation of acetylcholinesterase in water reveals the transient opening of a short channel, large enough to pass a water molecule, through a thin wall of the active site near tryptophan-84. This simulation suggests that substrate, products, or solvent could move through this \"back door,\" in addition to the entrance revealed by the crystallographic structure. Electrostatic calculations show a strong field at the back door, oriented to attract the substrate and the reaction product choline and to repel the other reaction product, acetate. Analysis of the open back door conformation suggests a mutation that could seal the ",
     "keyTakeaway": "Molecular dynamics simulation identifying a transient 'back door' opening near Trp86 that could clear hydrolysis products.",
     "linkedRegions": [
+      "back_door",
       "aromatic_gorge",
       "cas_choline_site"
     ],
@@ -217,7 +218,7 @@
     "year": "2019",
     "url": "https://pubmed.ncbi.nlm.nih.gov/31882733/",
     "abstract": "Acetylcholinesterase (AChE) catalyzes the conversion of A\u03b2 peptide to its aggregated form and the peripheral anionic site (PAS) of AChE is mainly involved in this phenomenon. Also catalytic active site (CAS) of donepezil stimulates the break-down of acetylcholine (ACh) and depletion of ACh in cholinergic synapses are well established in brains of patients with AD. In this study, a set of compounds bearing phenoxyethyl amines were synthesized and their inhibitory activity toward electric eel AChE (eeAChE) and equine butyrylcholinesterase (eqBuChE) were evaluated. Molecular dynamics (MD) was employed to record the binding interactions of best compounds against human cholinesterases (hAChE and hBuChE) as well as donepezil as reference drug. In vitro results revealed that compound 5c is capable of inhibiting eeAChE activity at IC50 of 0.50\u2009\u00b5M while no inhibitory activity was found for eqBuCh",
-    "keyTakeaway": "Illustrates dual-binding PAS/CAS piperidine scaffolds inspired by donepezil's aromatic gorge bridging strategy.",
+    "keyTakeaway": "Illustrates dual-binding PAS/CAS piperidine scaffolds inspired by donepezil's bridging strategy and the PAS\u2013A\u03b2 aggregation rationale.",
     "linkedRegions": [
       "pas_entrance",
       "cas_choline_site",

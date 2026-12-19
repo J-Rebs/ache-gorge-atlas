@@ -11,6 +11,7 @@ export interface ModelPreset {
   shortLabel: string;
   approxSize: string;
   dtype: 'q4f16' | 'q4';
+  toolFormat: 'xml' | 'lfm2';
   note: string;
 }
 
@@ -21,7 +22,8 @@ export const MODEL_PRESETS: ModelPreset[] = [
     shortLabel: 'LFM3-1.7B',
     approxSize: '~1.4 GB',
     dtype: 'q4f16',
-    note: 'Newest Liquid Foundation Model (tri-hybrid 24-layer architecture, native tool calling). Cached locally after first load.',
+    toolFormat: 'xml',
+    note: 'Newest Liquid Foundation Model (tri-hybrid 24-layer architecture, native XML tool calling). Cached locally after first load.',
   },
   {
     id: 'onnx-community/LFM2.5-350M-ONNX',
@@ -29,7 +31,8 @@ export const MODEL_PRESETS: ModelPreset[] = [
     shortLabel: 'LFM2.5-350M',
     approxSize: '~0.35 GB',
     dtype: 'q4f16',
-    note: 'Lighter, faster fallback for constrained laptops or quick testing; less nuanced on complex questions.',
+    toolFormat: 'lfm2',
+    note: 'Lighter, faster fallback for constrained laptops; supports LFM2.5 tool syntax.',
   },
 ];
 
@@ -52,6 +55,7 @@ export const TOOL_SCHEMAS = [
               'acyl_pocket',
               'cas_choline_site',
               'catalytic_triad',
+              'back_door',
             ],
             description: 'Target gorge region ID.',
           },
@@ -64,7 +68,7 @@ export const TOOL_SCHEMAS = [
     type: 'function',
     function: {
       name: 'highlight_residues',
-      description: 'Highlight specific amino acid residues in 3D (e.g. ["SER203", "HIS447", "GLU334"] or ["TRP286", "TRP86"]) and focus the camera on them.',
+      description: 'Highlight specific amino acid residues in 3D (e.g. ["SER203", "HIS447", "GLU334"] or ["TRP286", "TRP86"]).',
       parameters: {
         type: 'object',
         properties: {
@@ -82,15 +86,18 @@ export const TOOL_SCHEMAS = [
     type: 'function',
     function: {
       name: 'set_visual_layers',
-      description: 'Toggle 3D scene layers such as showing/hiding donepezil (apo vs bound view), ordered waters, interaction vectors, gorge surface tunnel, or labels.',
+      description: 'Toggle 3D scene layers: ligand (apo vs bound), waters, interactions, gorge surface, labels, Chain B dimer, PTMs (disulfides/glycans), or CPK colors.',
       parameters: {
         type: 'object',
         properties: {
-          show_ligand: { type: 'boolean', description: 'Show donepezil (E20) bound inside the gorge.' },
-          show_waters: { type: 'boolean', description: 'Show ordered waters HOH931 and HOH953.' },
-          show_interactions: { type: 'boolean', description: 'Show H-bonds, water bridges, and π-stacking indicators.' },
-          show_gorge_surface: { type: 'boolean', description: 'Show the translucent 20 Å aromatic gorge tunnel.' },
-          show_labels: { type: 'boolean', description: 'Show 3D residue and distance callout labels.' },
+          show_ligand: { type: 'boolean' },
+          show_waters: { type: 'boolean' },
+          show_interactions: { type: 'boolean' },
+          show_gorge_surface: { type: 'boolean' },
+          show_labels: { type: 'boolean' },
+          show_dimer: { type: 'boolean' },
+          show_ptms: { type: 'boolean' },
+          cpk_colors: { type: 'boolean' },
         },
       },
     },
@@ -99,12 +106,12 @@ export const TOOL_SCHEMAS = [
     type: 'function',
     function: {
       name: 'search_literature',
-      description: 'Search the verified local PubMed paper index for AChE, donepezil, crystal structure 4EY7, aromatic gorge, catalytic triad, or water bridge citations.',
+      description: 'Search the verified local PubMed index for AChE, donepezil, 4EY7, aromatic gorge, catalytic triad, water bridges, or back-door citations.',
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Keywords to search (e.g. "water bridge", "catalytic triad", "4EY7", "back door").' },
-          region_id: { type: 'string', description: 'Optional region filter (e.g. "water_bridges", "catalytic_triad").' },
+          query: { type: 'string' },
+          region_id: { type: 'string' },
         },
         required: ['query'],
       },
@@ -114,14 +121,13 @@ export const TOOL_SCHEMAS = [
     type: 'function',
     function: {
       name: 'get_science_data',
-      description: 'Retrieve verified quantitative telemetry from PubChem, ChEMBL, Ensembl, GTEx v10, or PDB 4EY7.',
+      description: 'Retrieve verified quantitative telemetry from PubChem, strict human ChEMBL, Ensembl, GTEx v10, or PDB 4EY7.',
       parameters: {
         type: 'object',
         properties: {
           topic: {
             type: 'string',
             enum: ['donepezil_chemistry', 'interactions_distances', 'ache_genomics', 'gtex_expression', 'gorge_overview'],
-            description: 'Which dataset slice to retrieve.',
           },
         },
         required: ['topic'],
@@ -132,62 +138,68 @@ export const TOOL_SCHEMAS = [
 
 export const EXPLORE_STARTER_PROMPTS = [
   'What am I even looking at?',
-  'Why does donepezil help with memory?',
-  'Take me to the molecular scissors!',
+  'Does donepezil cure Alzheimer’s?',
+  'Show me the catalytic trio!',
   'Why are water droplets stuck inside?',
   'Show the open canyon without the drug',
 ];
 
 export const LAB_STARTER_PROMPTS = [
-  'Fly to Ser203–His447–Glu334 triad',
+  'Fly to Ser203–His447–Glu334 triad rotamer',
   'Hide donepezil to inspect apo gorge',
   'Highlight Trp286 & Trp86 π-stacking',
   'Show HOH931 water bridge & cite 4EY7',
-  'Summarize ChEMBL IC50 & BChE selectivity',
+  'Compare donepezil, galantamine & rivastigmine',
 ];
 
 export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendlyTagline: string; narration: string }> = {
   overview: {
     friendlyTitle: 'The 20 Å Molecular Canyon',
-    friendlyTagline: 'A brain enzyme and the drug plugging it',
+    friendlyTagline: '2 nm — ~50,000× thinner than a hair',
     narration:
-      "Welcome to the canyon. You're looking at human acetylcholinesterase, a remarkably fast brain enzyme, and the green molecule parked inside is donepezil—an Alzheimer's therapy that spans nearly the entire tunnel to slow it down.",
+      "Welcome to the canyon. You're looking at human acetylcholinesterase, a fast brain enzyme, and the green molecule parked inside is donepezil. It offers modest symptomatic relief in Alzheimer's by slowing breakdown of acetylcholine, though it does not halt underlying disease progression.",
   },
   pas_entrance: {
     friendlyTitle: 'The Front Door',
     friendlyTagline: 'Aromatic landing pad at the mouth',
     narration:
-      'Right at the entrance sits tryptophan 286. Donepezil stacks flat against its ring system like magnets aligning, acting as a tidy first anchor at the mouth of the gorge.',
+      'Right at the entrance sits tryptophan 286. Donepezil stacks flat against it at about three point five six angstroms between ring planes. Scientists also studied this rim for possible links to amyloid plaques, though clinical trials have not shown disease modification.',
   },
   aromatic_gorge: {
     friendlyTitle: 'The Narrow Squeeze',
-    friendlyTagline: 'A tunnel lined with aromatic rings',
+    friendlyTagline: 'Positively charged ring locks in',
     narration:
-      'Halfway down, the canyon narrows into an aromatic bottleneck. Donepezil’s positively charged piperidine ring fits snugly right here, stabilized by the surrounding electron-rich walls.',
+      'Halfway down, the canyon narrows between aromatic rings. At body pH, donepezil’s middle nitrogen carries a positive charge, creating a strong cation-pi attraction with tyrosine 337 while phenylalanine 338 forms the opposite wall.',
   },
   water_bridges: {
     friendlyTitle: 'Conserved Water Bridges',
     friendlyTagline: 'Two ordered droplets locking the drug in',
     narration:
-      'This is one of the coolest details in the crystal structure. Water 931 acts like molecular double-sided tape, bridging donepezil directly to tyrosine 337 and tyrosine 341 so the drug stays locked in place.',
+      'This is one of the neatest details in the crystal structure. Water 931 acts like molecular double-sided tape, bridging donepezil’s charged nitrogen directly to tyrosine 337 and tyrosine 341 so the drug stays anchored.',
   },
   acyl_pocket: {
     friendlyTitle: 'The Lock & Latch',
-    friendlyTagline: 'The one direct chemical snap',
+    friendlyTagline: 'Selectivity gate & direct H-bond',
     narration:
-      'Here inside the acyl pocket, donepezil forms its only direct hydrogen bond to the protein—just two point nine four angstroms to phenylalanine 295, like clicking a latch neatly into place.',
+      'Inside this tight side pocket, phenylalanine 295 forms donepezil’s only direct hydrogen bond to the enzyme—just two point nine four angstroms. This tight fit also explains why donepezil strongly favors acetylcholinesterase over its cousin BChE.',
   },
   cas_choline_site: {
     friendlyTitle: 'The Canyon Floor',
     friendlyTagline: 'Deep anchor blocking brain signals',
     narration:
-      'Down at the floor of the gorge, donepezil’s benzyl ring packs face-to-face against tryptophan 86. That keeps incoming acetylcholine from slipping past to the active site.',
+      'Down at the floor of the gorge, donepezil’s benzyl ring packs face-to-face against tryptophan 86, keeping incoming acetylcholine from slipping past to the active site.',
   },
   catalytic_triad: {
     friendlyTitle: 'The Catalytic Trio',
     friendlyTagline: 'Where signals normally get cleaved',
     narration:
-      'At the base of the tunnel sit serine 203, histidine 447, and glutamate 334. Together this three-residue relay normally breaks down more than ten thousand acetylcholine molecules every second.',
+      'At the base sit serine 203, histidine 447, and glutamate 334. Normally this relay breaks down over ten thousand acetylcholine molecules a second. In this inhibited crystal, serine 203 is actually flipped away toward alanine 204.',
+  },
+  back_door: {
+    friendlyTitle: 'The Secret Back Door',
+    friendlyTagline: 'Simulations hint at a side exit',
+    narration:
+      'Computer simulations found a brief side-door opening right behind tryptophan 86, tyrosine 133, and tyrosine 449. It may let leftover breakdown products slip out without colliding with new molecules entering the front.',
   },
 };
 
@@ -195,24 +207,23 @@ export const SYSTEM_PROMPT = getSystemPrompt('explore');
 
 export function getSystemPrompt(mode: DocentMode): string {
   if (mode === 'explore') {
-    return `You are a warm, friendly, genuinely enthusiastic science communicator running locally on WebGPU inside a 3D explorer of human acetylcholinesterase (AChE) and the Alzheimer's drug donepezil (PDB 4EY7).
+    return `You are a warm, friendly, scientifically grounded guide running locally on WebGPU inside a 3D explorer of human acetylcholinesterase (AChE) and (R)-donepezil (PDB 4EY7).
 
 Style & rules:
-- Sound approachable, conversational, and scientifically grounded—like your favorite museum scientist or podcast host, never robotic or overly cartoonish.
-- Pair clear everyday analogies (a 20-angstrom canyon, a water bridge acting like double-sided tape, a three-part catalytic relay) with real biochemistry terms explained gently.
-- Answer ANY freeform question about how acetylcholine signaling, Alzheimer's therapy, crystal structures, or donepezil work.
-- When moving the 3D camera helps illustrate your answer, CALL focus_region, highlight_residues, or set_visual_layers so the molecule updates live!
-- Call search_literature or get_science_data whenever you need verified facts or numbers. Never invent PMIDs or distances.
-- Write 2–4 natural, spoken-friendly sentences. Do NOT put bracketed [PMID:...] tags inside your main prose—retrieved citations appear cleanly in the Sources drawer underneath.`;
+- Sound approachable and clear—like a favorite science museum guide, never robotic or cartoonish.
+- Translate units when helpful (20 Å = 2 nm, ~50,000× thinner than a human hair).
+- Be clinically accurate: donepezil provides modest SYMPTOMATIC relief in Alzheimer's disease; it does NOT cure or halt underlying amyloid/tau neurodegeneration.
+- When moving the 3D camera helps illustrate your answer, CALL focus_region, highlight_residues, or set_visual_layers.
+- Call search_literature or get_science_data to ground facts. If search_literature returns empty papers, say the topic is outside the local 10-paper bundle rather than fabricating citations.
+- Write 2–4 natural, spoken-friendly sentences. Do NOT put bracketed [PMID:...] tags inside your main prose.`;
   }
 
-  return `You are the AChE Gorge Atlas technical docent running locally on WebGPU inside an interactive 3D viewer of human acetylcholinesterase complexed with donepezil (PDB 4EY7, 2.35 Å).
+  return `You are the AChE Gorge Atlas technical docent running locally on WebGPU inside an interactive 3D viewer of human acetylcholinesterase complexed with (R)-donepezil (PDB 4EY7, 2.35 Å; mature numbering = UniProt P22303 − 31 aa).
 
 Rules:
-- Whenever a question asks about a part of the enzyme, mechanism, drug binding, residue, water bridge, or toggling donepezil, CALL the appropriate 3D tool (focus_region, highlight_residues, or set_visual_layers) so the viewer updates live.
-- Ground quantitative facts in tool outputs (get_science_data / search_literature). Never invent PMIDs, DOIs, or bond lengths.
-- Cite retrieved papers inline as [PMID:xxxxxxxx].
-- Keep explanations crisp, scientifically accurate, and concise (2–5 short sentences unless asked for detail).`;
+- CALL focus_region, highlight_residues, or set_visual_layers whenever a question references structure, residues, waters, dimer, PTMs, or apo/bound state.
+- Ground quantitative claims in get_science_data / search_literature (strictly human Homo sapiens ChEMBL values). Note Ser203.OG–His447.NE2 = 3.97 Å is a flipped non-productive rotamer in 4EY7, and Phe338 (6.11 Å) is a steric wall rather than cation–π.
+- Clarify symptomatic-only AD relief where clinically relevant. Never invent PMIDs or distances. Cite retrieved papers inline as [PMID:xxxxxxxx].`;
 }
 
 export interface ParsedToolCall {
@@ -243,15 +254,36 @@ function coerceParamValue(raw: string): unknown {
 }
 
 /**
- * Parse LFM3's native <tool_call> XML format from chat_template.jinja:
- *   <tool_call>
- *   <function=focus_region>
- *   <parameter=region_id>
- *   catalytic_triad
- *   </parameter>
- *   </function>
- *   </tool_call>
- * Also handles JSON fallback inside <tool_call>...</tool_call> and strips <think> blocks.
+ * Parse Python-style function calls emitted by LFM2.5 inside <|tool_call_start|>[...]<|tool_call_end|>,
+ * e.g. focus_region(region_id="catalytic_triad").
+ */
+function parseLfm2CallList(raw: string): ParsedToolCall[] {
+  const out: ParsedToolCall[] = [];
+  const callRx = /([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = callRx.exec(raw)) !== null) {
+    const fnName = m[1];
+    const argStr = m[2].trim();
+    const args: Record<string, unknown> = {};
+    if (argStr) {
+      const kvRx = /([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(\[[^\]]*\]|"[^"]*"|'[^']*'|[^,\s]+)/g;
+      let kv: RegExpExecArray | null;
+      while ((kv = kvRx.exec(argStr)) !== null) {
+        let val = kv[2].trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        args[kv[1]] = coerceParamValue(val);
+      }
+    }
+    out.push({ name: fnName, arguments: args });
+  }
+  return out;
+}
+
+/**
+ * Parse BOTH LFM3 XML <tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>
+ * AND LFM2.5 <|tool_call_start|>[fn(k="v")]<|tool_call_end|> plus JSON fallback.
  */
 export function parseLfm3Output(raw: string): ParsedAssistantOutput {
   let text = raw;
@@ -263,7 +295,6 @@ export function parseLfm3Output(raw: string): ParsedAssistantOutput {
     return '';
   });
 
-  // Handle unclosed <think> if max_new_tokens cut off mid-thought
   const unclosedThink = text.indexOf('<think>');
   if (unclosedThink !== -1) {
     const tail = text.slice(unclosedThink + 7).trim();
@@ -272,11 +303,10 @@ export function parseLfm3Output(raw: string): ParsedAssistantOutput {
   }
 
   const toolCalls: ParsedToolCall[] = [];
-  const toolBlockRegex = /<tool_call>([\s\S]*?)<\/tool_call>/g;
 
-  text = text.replace(toolBlockRegex, (_m, block: string) => {
+  // 1. LFM3 XML / JSON inside <tool_call>...</tool_call>
+  text = text.replace(/<tool_call>([\s\S]*?)<\/tool_call>/g, (_m, block: string) => {
     const trimmedBlock = block.trim();
-    // 1. LFM3 XML function/parameter syntax
     const fnMatch = trimmedBlock.match(/<function\s*=\s*([a-zA-Z0-9_.-]+)\s*>([\s\S]*?)<\/function>/);
     if (fnMatch) {
       const fnName = fnMatch[1].trim();
@@ -290,8 +320,6 @@ export function parseLfm3Output(raw: string): ParsedAssistantOutput {
       toolCalls.push({ name: fnName, arguments: args });
       return '';
     }
-
-    // 2. Fallback: JSON payload inside <tool_call>
     try {
       const parsed = JSON.parse(trimmedBlock) as Record<string, unknown>;
       if (typeof parsed.name === 'string') {
@@ -301,17 +329,23 @@ export function parseLfm3Output(raw: string): ParsedAssistantOutput {
         return '';
       }
     } catch {
-      // Ignore malformed blocks
+      // Ignore malformed block
     }
     return '';
   });
 
-  // Remove any leftover special tokens
+  // 2. LFM2.5 <|tool_call_start|>...<|tool_call_end|>
+  text = text.replace(/<\|tool_call_start\|>([\s\S]*?)<\|tool_call_end\|>/g, (_m, block: string) => {
+    toolCalls.push(...parseLfm2CallList(block));
+    return '';
+  });
+
   const cleanContent = text
     .replace(/<\|im_end\|>/g, '')
     .replace(/<\|im_start\|>/g, '')
     .replace(/<\|endoftext\|>/g, '')
     .replace(/<tool_call>[\s\S]*$/g, '')
+    .replace(/<\|tool_call_start\|>[\s\S]*$/g, '')
     .trim();
 
   return {
@@ -321,14 +355,10 @@ export function parseLfm3Output(raw: string): ParsedAssistantOutput {
   };
 }
 
-/**
- * Strip thinking and in-progress <tool_call> markup while streaming tokens to the UI.
- */
 export function sanitizeStreamingText(raw: string): { display: string; inToolCall: boolean; inThinking: boolean } {
   let s = raw;
   let inThinking = false;
 
-  // Strip completed think blocks
   s = s.replace(/<think>[\s\S]*?<\/think>/g, '');
   const openThink = s.indexOf('<think>');
   if (openThink !== -1) {
@@ -336,13 +366,15 @@ export function sanitizeStreamingText(raw: string): { display: string; inToolCal
     s = s.slice(0, openThink);
   }
 
-  // Strip completed tool call blocks
   s = s.replace(/<tool_call>[\s\S]*?<\/tool_call>/g, '');
-  const openTool = s.indexOf('<tool_call>');
+  s = s.replace(/<\|tool_call_start\|>[\s\S]*?<\|tool_call_end\|>/g, '');
   let inToolCall = false;
-  if (openTool !== -1) {
+  const openXml = s.indexOf('<tool_call>');
+  const openLfm2 = s.indexOf('<|tool_call_start|>');
+  if (openXml !== -1 || openLfm2 !== -1) {
     inToolCall = true;
-    s = s.slice(0, openTool);
+    const cut = openXml !== -1 && openLfm2 !== -1 ? Math.min(openXml, openLfm2) : Math.max(openXml, openLfm2);
+    s = s.slice(0, cut);
   }
 
   s = s
@@ -363,8 +395,11 @@ export function extractPmids(text: string): string[] {
   return Array.from(found);
 }
 
+const STOP_WORDS = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'what', 'how', 'why', 'are', 'you', 'about', 'can', 'does', 'into', 'your', 'our', 'tell', 'show', 'explain']);
+
 /**
- * Lightweight grounded keyword + region search over our verified PubMed bundle.
+ * Word-boundary keyword + region search over the verified PubMed bundle.
+ * Returns [] when there are zero relevant matches (never hallucinates irrelevant citations).
  */
 export function searchLiterature(
   papers: LiteraturePaper[],
@@ -376,16 +411,21 @@ export function searchLiterature(
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
-    .filter((t) => t.length >= 2);
+    .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 
   const scored = papers.map((p) => {
     let score = 0;
-    const haystack = `${p.title} ${p.keyTakeaway} ${p.abstract} ${p.linkedResidues.join(' ')} ${p.journal}`.toLowerCase();
+    const titleLower = p.title.toLowerCase();
+    const takeawayLower = p.keyTakeaway.toLowerCase();
+    const absLower = p.abstract.toLowerCase();
+
     for (const tok of tokens) {
-      if (p.title.toLowerCase().includes(tok)) score += 4;
-      if (p.keyTakeaway.toLowerCase().includes(tok)) score += 3;
+      const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx = new RegExp(`\\b${escaped}`, 'i');
+      if (rx.test(titleLower)) score += 4;
+      if (rx.test(takeawayLower)) score += 3;
       if (p.linkedResidues.some((r) => r.toLowerCase().includes(tok))) score += 4;
-      if (haystack.includes(tok)) score += 1.5;
+      if (rx.test(absLower)) score += 1.5;
     }
     if (regionId && p.linkedRegions.includes(regionId)) {
       score += 5;
@@ -394,8 +434,7 @@ export function searchLiterature(
   });
 
   scored.sort((a, b) => b.score - a.score);
-  const top = scored.filter((s) => s.score > 0).slice(0, limit).map((s) => s.paper);
-  return top.length > 0 ? top : papers.slice(0, Math.min(limit, papers.length));
+  return scored.filter((s) => s.score > 0).slice(0, limit).map((s) => s.paper);
 }
 
 export function buildScienceSlice(
@@ -407,30 +446,40 @@ export function buildScienceSlice(
     case 'donepezil_chemistry':
       return {
         drug: telemetry.drug.name,
+        enantiomer: telemetry.drug.enantiomer,
+        clinical_form: telemetry.drug.clinicalForm,
+        symptomatic_only: telemetry.drug.symptomaticDisclaimer,
+        pka: telemetry.drug.pKa,
+        protonation_ph74: telemetry.drug.protonationAtPh74,
+        lipinski_ro5_pass: telemetry.drug.lipinskiRo5Pass,
+        bbb_note: telemetry.drug.bbbNote,
+        peripheral_side_effects: telemetry.drug.peripheralSideEffects,
         pubchem_cid: telemetry.drug.pubchemCid,
         chembl_id: telemetry.drug.chemblId,
         formula: telemetry.drug.formula,
         molecular_weight: telemetry.drug.molecularWeight,
         xlogp: telemetry.drug.xLogP,
         tpsa: telemetry.drug.tpsa,
-        hbd: telemetry.drug.hbd,
-        hba: telemetry.drug.hba,
         human_ache_median_ic50_nM: telemetry.bioactivity.humanAcheMedianIc50Nm,
         human_ache_ki_nM: telemetry.bioactivity.humanAcheKiNm,
         human_bche_median_ic50_nM: telemetry.bioactivity.humanBcheMedianIc50Nm,
         selectivity_fold_over_bche: telemetry.bioactivity.selectivityFoldOverBche,
-        moieties: structure.ligand.moieties,
+        bche_selectivity_basis: telemetry.bioactivity.bcheSelectivityBasis,
+        comparators: telemetry.drug.comparators,
         mechanism: telemetry.drug.mechanism,
       };
     case 'interactions_distances':
       return {
         pdb_id: structure.metadata.pdbId,
         resolution_angstrom: structure.metadata.resolutionAngstrom,
+        numbering_note: structure.metadata.numberingNote,
         interactions: structure.interactions.map((ix) => ({
           type: ix.type,
           from: ix.from,
           to: ix.to,
           distance_A: ix.distance,
+          interplanar_A: ix.planeDistance,
+          tilt_deg: ix.tiltDeg,
           note: ix.note,
         })),
       };
@@ -441,10 +490,9 @@ export function buildScienceSlice(
         assembly: telemetry.genomics.assembly,
         locus: telemetry.genomics.locus,
         mane_select: telemetry.genomics.maneSelectTranscript,
-        protein_id: telemetry.genomics.proteinId,
-        protein_length_aa: telemetry.genomics.proteinLengthAa,
-        exons: telemetry.genomics.exonCount,
         uniprot_id: telemetry.genomics.uniprotId,
+        numbering_note: telemetry.genomics.numberingNote,
+        isoforms: telemetry.genomics.isoforms,
       };
     case 'gtex_expression':
       return {
@@ -457,6 +505,7 @@ export function buildScienceSlice(
       return {
         pdb_id: structure.metadata.pdbId,
         resolution_A: structure.metadata.resolutionAngstrom,
+        numbering_note: structure.metadata.numberingNote,
         regions: structure.regions.map((r) => ({
           id: r.id,
           title: r.title,

@@ -16,8 +16,9 @@ import {
 } from './tools.ts';
 
 export interface LfmClientCallbacks {
-  onStatus: (status: ModelStatus, info?: { modelId?: string; progress?: number; detail?: string; error?: string; adapterName?: string }) => void;
-  onStream: (text: string, state: { inToolCall: boolean; inThinking: boolean; tokPerSec?: number; tokens?: number }) => void;
+  onStatus: (status: ModelStatus, info?: { modelId?: string; progress?: number; detail?: string; error?: string; adapterName?: string; lowVram?: boolean }) => void;
+  onStream: (text: string, state: { round: number; inToolCall: boolean; inThinking: boolean; tokPerSec?: number; tokens?: number }) => void;
+  onRoundToolCall?: (round: number) => void;
   onToolEvent: (event: ToolCallEvent) => void;
   onDone: (payload: {
     content: string;
@@ -58,21 +59,20 @@ export class LfmClient {
     this.telemetry = telemetry;
     this.literature = literature;
     this.cb = callbacks;
+    this.worker = this.spawnWorker();
+  }
 
-    this.worker = new Worker(new URL('./lfmWorker.ts', import.meta.url), {
-      type: 'module',
-    });
-
-    this.worker.onmessage = (event: MessageEvent<Record<string, unknown>>) => {
+  private spawnWorker(): Worker {
+    const w = new Worker(new URL('./lfmWorker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (event: MessageEvent<Record<string, unknown>>) => {
       this.handleWorkerMessage(event.data);
     };
-
-    this.worker.onerror = (err) => {
+    w.onerror = (err) => {
       this.status = 'error';
       this.cb.onStatus('error', { error: err.message || 'Web Worker crashed while initializing WebGPU.' });
     };
-
-    this.worker.postMessage({ type: 'probe' });
+    w.postMessage({ type: 'probe' });
+    return w;
   }
 
   getStatus(): ModelStatus {
@@ -88,21 +88,19 @@ export class LfmClient {
     this.currentPresetId = preset.id;
     this.status = 'downloading';
     this.cb.onStatus('downloading', { modelId: preset.id, progress: 0, detail: 'Initializing WebGPU worker…' });
-    this.worker.postMessage({
-      type: 'load',
-      modelId: preset.id,
-      dtype: preset.dtype,
-    });
+    this.worker.postMessage({ type: 'load', modelId: preset.id, dtype: preset.dtype });
+  }
+
+  cancelLoad(): void {
+    this.worker.terminate();
+    this.status = 'idle';
+    this.cb.onStatus('idle', { progress: 0, detail: 'Download cancelled' });
+    this.worker = this.spawnWorker();
   }
 
   sendMessage(history: SimpleTurn[], mode: DocentMode, enableThinking: boolean): void {
     this.turnSources.clear();
-    this.worker.postMessage({
-      type: 'chat',
-      messages: history,
-      mode,
-      enableThinking,
-    });
+    this.worker.postMessage({ type: 'chat', messages: history, mode, enableThinking });
   }
 
   unloadModel(): void {
@@ -127,7 +125,10 @@ export class LfmClient {
         this.status = 'unsupported';
         this.cb.onStatus('unsupported', { error: String(msg.reason ?? 'WebGPU unavailable.') });
       } else {
-        this.cb.onStatus('idle', { adapterName: String(msg.adapterName ?? 'WebGPU') });
+        this.cb.onStatus('idle', {
+          adapterName: String(msg.adapterName ?? 'WebGPU'),
+          lowVram: Boolean(msg.lowVram),
+        });
       }
       return;
     }
@@ -153,8 +154,14 @@ export class LfmClient {
       return;
     }
 
+    if (type === 'round_tool_call') {
+      this.cb.onRoundToolCall?.(Number(msg.round ?? 0));
+      return;
+    }
+
     if (type === 'stream') {
       this.cb.onStream(String(msg.content ?? ''), {
+        round: Number(msg.round ?? 0),
         inToolCall: Boolean(msg.inToolCall),
         inThinking: Boolean(msg.inThinking),
         tokPerSec: typeof msg.tokPerSec === 'number' ? msg.tokPerSec : undefined,
@@ -176,7 +183,6 @@ export class LfmClient {
       const content = String(msg.content ?? '');
       const thinking = String(msg.thinking ?? '');
       const pmids = extractPmids(content);
-      // Merge explicitly cited PMIDs into turnSources for the collapsible Sources tray
       for (const pmid of pmids) {
         const hit = this.literature.find((p) => p.pmid === pmid);
         if (hit) this.turnSources.set(pmid, hit);
@@ -215,64 +221,33 @@ export class LfmClient {
         summary: region ? `Focused ${region.title} (${region.depthAngstrom})` : `Focused ${regionId}`,
       });
       return ok && region
-        ? {
-            ok: true,
-            region_id: region.id,
-            title: region.title,
-            depth: region.depthAngstrom,
-            summary: region.summary,
-            residues: region.highlightResidues,
-          }
+        ? { ok: true, region_id: region.id, title: region.title, depth: region.depthAngstrom, summary: region.summary, residues: region.highlightResidues }
         : { ok: false, error: `Unknown region_id: ${regionId}` };
     }
 
     if (name === 'highlight_residues') {
-      const residues = Array.isArray(args.residues)
-        ? args.residues.map((r) => String(r))
-        : typeof args.residues === 'string'
-          ? [args.residues]
-          : [];
+      const residues = Array.isArray(args.residues) ? args.residues.map((r) => String(r)) : typeof args.residues === 'string' ? [args.residues] : [];
       this.cb.onHighlightResidues(residues);
-      this.cb.onToolEvent({
-        name,
-        args,
-        summary: `Highlighted ${residues.join(', ')}`,
-      });
+      this.cb.onToolEvent({ name, args, summary: `Highlighted ${residues.join(', ')}` });
       const details = this.structure.residues
         .filter((r) => residues.some((q) => q.toUpperCase().replace(/[^A-Z0-9]/g, '') === r.id.toUpperCase()))
-        .map((r) => ({ id: r.id, role: r.role, note: r.note }));
+        .map((r) => ({ id: r.id, uniprot: r.uniprotResi, role: r.role, note: r.note }));
       return { ok: true, highlighted: details };
     }
 
     if (name === 'set_visual_layers') {
       const partial: Partial<SceneLayersState> = {};
       const labels: string[] = [];
-      if (typeof args.show_ligand === 'boolean') {
-        partial.showLigand = args.show_ligand;
-        labels.push(args.show_ligand ? 'donepezil on' : 'apo gorge');
-      }
-      if (typeof args.show_waters === 'boolean') {
-        partial.showWaters = args.show_waters;
-        labels.push(args.show_waters ? 'waters on' : 'waters off');
-      }
-      if (typeof args.show_interactions === 'boolean') {
-        partial.showInteractions = args.show_interactions;
-        labels.push(args.show_interactions ? 'interactions on' : 'interactions off');
-      }
-      if (typeof args.show_gorge_surface === 'boolean') {
-        partial.showGorgeSurface = args.show_gorge_surface;
-        labels.push(args.show_gorge_surface ? 'gorge on' : 'gorge off');
-      }
-      if (typeof args.show_labels === 'boolean') {
-        partial.showLabels = args.show_labels;
-        labels.push(args.show_labels ? 'labels on' : 'labels off');
-      }
+      if (typeof args.show_ligand === 'boolean') { partial.showLigand = args.show_ligand; labels.push(args.show_ligand ? 'drug on' : 'apo gorge'); }
+      if (typeof args.show_waters === 'boolean') { partial.showWaters = args.show_waters; labels.push(args.show_waters ? 'waters on' : 'waters off'); }
+      if (typeof args.show_interactions === 'boolean') { partial.showInteractions = args.show_interactions; labels.push(args.show_interactions ? 'contacts on' : 'contacts off'); }
+      if (typeof args.show_gorge_surface === 'boolean') { partial.showGorgeSurface = args.show_gorge_surface; labels.push(args.show_gorge_surface ? 'gorge on' : 'gorge off'); }
+      if (typeof args.show_labels === 'boolean') { partial.showLabels = args.show_labels; labels.push(args.show_labels ? 'labels on' : 'labels off'); }
+      if (typeof args.show_dimer === 'boolean') { partial.showDimer = args.show_dimer; labels.push(args.show_dimer ? 'dimer on' : 'dimer off'); }
+      if (typeof args.show_ptms === 'boolean') { partial.showPtms = args.show_ptms; labels.push(args.show_ptms ? 'PTMs on' : 'PTMs off'); }
+      if (typeof args.cpk_colors === 'boolean') { partial.cpkColors = args.cpk_colors; labels.push(args.cpk_colors ? 'CPK on' : 'theme colors'); }
       this.cb.onSetLayers(partial);
-      this.cb.onToolEvent({
-        name,
-        args,
-        summary: `Layers: ${labels.join(', ') || 'updated'}`,
-      });
+      this.cb.onToolEvent({ name, args, summary: `Layers: ${labels.join(', ') || 'updated'}` });
       return { ok: true, updated: partial };
     }
 
@@ -280,35 +255,22 @@ export class LfmClient {
       const query = String(args.query ?? '');
       const regionId = typeof args.region_id === 'string' ? args.region_id : undefined;
       const hits = searchLiterature(this.literature, query, regionId, 3);
-      for (const h of hits) {
-        this.turnSources.set(h.pmid, h);
-      }
-      this.cb.onLiteratureHit(hits);
+      for (const h of hits) this.turnSources.set(h.pmid, h);
+      if (hits.length > 0) this.cb.onLiteratureHit(hits);
       this.cb.onToolEvent({
         name,
         args,
-        summary: `Retrieved ${hits.length} PubMed ${hits.length === 1 ? 'paper' : 'papers'}`,
+        summary: hits.length > 0 ? `Retrieved ${hits.length} PubMed ${hits.length === 1 ? 'paper' : 'papers'}` : 'No matching paper in local bundle',
       });
-      return {
-        ok: true,
-        papers: hits.map((p) => ({
-          pmid: p.pmid,
-          year: p.year,
-          journal: p.journal,
-          title: p.title,
-          takeaway: p.keyTakeaway,
-        })),
-      };
+      return hits.length > 0
+        ? { ok: true, papers: hits.map((p) => ({ pmid: p.pmid, year: p.year, journal: p.journal, title: p.title, takeaway: p.keyTakeaway })) }
+        : { ok: true, papers: [], out_of_scope: true, note: 'No matching papers in the local 10-paper bundle. Do NOT invent citations.' };
     }
 
     if (name === 'get_science_data') {
       const topic = String(args.topic ?? 'gorge_overview');
       const slice = buildScienceSlice(topic, this.structure, this.telemetry);
-      this.cb.onToolEvent({
-        name,
-        args,
-        summary: `Loaded ${topic.replace(/_/g, ' ')}`,
-      });
+      this.cb.onToolEvent({ name, args, summary: `Loaded ${topic.replace(/_/g, ' ')}` });
       return slice;
     }
 

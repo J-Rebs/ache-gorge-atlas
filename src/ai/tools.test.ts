@@ -28,6 +28,15 @@ catalytic_triad
   });
 });
 
+test('parseLfm3Output supports LFM2.5 tool_call_start format', () => {
+  const raw = `Moving now.<|tool_call_start|>[focus_region(region_id="back_door"), set_visual_layers(show_ligand=false)]<|tool_call_end|>`;
+  const parsed = parseLfm3Output(raw);
+  assert.equal(parsed.content, 'Moving now.');
+  assert.equal(parsed.toolCalls.length, 2);
+  assert.deepEqual(parsed.toolCalls[0], { name: 'focus_region', arguments: { region_id: 'back_door' } });
+  assert.deepEqual(parsed.toolCalls[1], { name: 'set_visual_layers', arguments: { show_ligand: false } });
+});
+
 test('parseLfm3Output coerces booleans, numbers, and JSON arrays', () => {
   const raw = `<tool_call>
 <function=highlight_residues>
@@ -60,7 +69,7 @@ test('parseLfm3Output supports JSON fallback inside tool_call tags', () => {
   });
 });
 
-test('sanitizeStreamingText hides in-progress thinking and tool calls', () => {
+test('sanitizeStreamingText hides in-progress thinking and both XML/LFM2.5 tool calls', () => {
   const s1 = sanitizeStreamingText('<think>drafting plan');
   assert.equal(s1.inThinking, true);
   assert.equal(s1.display, '');
@@ -68,6 +77,10 @@ test('sanitizeStreamingText hides in-progress thinking and tool calls', () => {
   const s2 = sanitizeStreamingText('Checking structure...<tool_call><function=focus_region>');
   assert.equal(s2.inToolCall, true);
   assert.equal(s2.display, 'Checking structure...');
+
+  const s3 = sanitizeStreamingText('Flying!<|tool_call_start|>[focus_region(');
+  assert.equal(s3.inToolCall, true);
+  assert.equal(s3.display, 'Flying!');
 });
 
 test('extractPmids pulls unique PMIDs from prose', () => {
@@ -77,7 +90,7 @@ test('extractPmids pulls unique PMIDs from prose', () => {
   );
 });
 
-test('searchLiterature ranks matching region and keyword highest', () => {
+test('searchLiterature ranks matching region highest and returns empty on out-of-domain queries', () => {
   const sample: LiteraturePaper[] = [
     {
       id: 'p1',
@@ -112,4 +125,7 @@ test('searchLiterature ranks matching region and keyword highest', () => {
   const hits = searchLiterature(sample, 'water HOH931', 'water_bridges', 1);
   assert.equal(hits.length, 1);
   assert.equal(hits[0].pmid, '22222222');
+
+  const outOfScope = searchLiterature(sample, 'quantum blockchain lasagna', undefined, 3);
+  assert.deepEqual(outOfScope, []);
 });

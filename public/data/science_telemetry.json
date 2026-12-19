@@ -1,6 +1,8 @@
 {
   "drug": {
     "name": "Donepezil",
+    "enantiomer": "(R)-donepezil in PDB 4EY7",
+    "clinicalForm": "Racemic (\u00b1) hydrochloride (Aricept); ~70 h half-life allows once-daily dosing",
     "chemblId": "CHEMBL502",
     "pubchemCid": 3152,
     "maxPhase": 4,
@@ -12,33 +14,73 @@
     "hbd": 0,
     "hba": 4,
     "rotatableBonds": 6,
+    "pKa": 8.9,
+    "protonationAtPh74": ">97% protonated (piperidine NH+) at physiological pH 7.4",
+    "lipinskiRo5Pass": true,
+    "bbbNote": "Low TPSA (38.8 \u00c5\u00b2) and lipophilicity (XLogP 4.3) support strong blood\u2013brain barrier penetration into the CNS.",
+    "peripheralSideEffects": "Peripheral AChE inhibition (GI tract, heart, skeletal muscle) drives common side effects like nausea, bradycardia, and muscle cramps.",
+    "halfLifeHours": 70,
+    "symptomaticDisclaimer": "Donepezil provides modest symptomatic cognitive support in mild\u2013severe Alzheimer's disease; it does not halt underlying amyloid/tau neurodegeneration.",
     "smiles": "COC1=C(C=C2C(=C1)CC(C2=O)CC3CCN(CC3)CC4=CC=CC=C4)OC",
+    "isomericSmilesR": "COc1cc2c(cc1OC)C(=O)[C@@H](CC1CCN(Cc3ccccc3)CC1)C2",
     "inChiKey": "ADEBPBSSDYVVLD-UHFFFAOYSA-N",
     "mechanism": "By inhibiting the acetylcholinesterase enzyme, donepezil improves the cognitive and behavioral signs and symptoms of Alzheimer's Disease, which may include apathy, aggression, confusion, and psychosis.",
     "comparators": [
       {
         "name": "Galantamine",
+        "chemblId": "CHEMBL659",
         "pubchemCid": 9651,
-        "note": "Reversible competitive AChE inhibitor & nicotinic allosteric modulator."
+        "humanAcheMedianIc50Nm": 800.0,
+        "humanBcheMedianIc50Nm": 12650.0,
+        "selectivityFoldOverBche": 16,
+        "mechanismClass": "Reversible competitive + nAChR modulator",
+        "note": "Moderate AChE inhibition plus positive allosteric modulation of nicotinic receptors."
       },
       {
         "name": "Rivastigmine",
+        "chemblId": "CHEMBL636",
         "pubchemCid": 77991,
-        "note": "Pseudo-irreversible carbamate inhibitor targeting both AChE and BChE."
+        "humanAcheMedianIc50Nm": 4150.0,
+        "humanBcheMedianIc50Nm": 37.0,
+        "selectivityFoldOverBche": 0.01,
+        "mechanismClass": "Pseudo-irreversible carbamate (dual AChE/BChE)",
+        "note": "Carbamoylates Ser203; dual BChE inhibition becomes relevant as cortical BChE rises in late AD."
+      }
+    ],
+    "inhibitorClasses": [
+      {
+        "name": "Reversible dual-site",
+        "example": "Donepezil",
+        "mechanism": "Non-covalently spans PAS & CAS; dissociates reversibly."
+      },
+      {
+        "name": "Carbamate (pseudo-irreversible)",
+        "example": "Rivastigmine",
+        "mechanism": "Transiently carbamoylates Ser203.OG (hours to regenerate)."
+      },
+      {
+        "name": "Organophosphates & microbial toxins",
+        "example": "Sarin, anatoxin-a(s)",
+        "mechanism": "Irreversibly phosphorylate Ser203.OG and can undergo 'aging' (dealkylation)."
       }
     ]
   },
   "bioactivity": {
     "targetChemblId": "CHEMBL220",
+    "targetOrganism": "Homo sapiens",
     "targetName": "Human Acetylcholinesterase",
-    "humanAcheMedianIc50Nm": 12.0,
+    "bcheTargetChemblId": "CHEMBL1914",
+    "humanAcheMedianIc50Nm": 16.0,
     "humanAcheIc50RangeNm": [
       2.33,
-      23.1
+      40.0
     ],
     "humanAcheKiNm": 20.5,
-    "humanBcheMedianIc50Nm": 6175.0,
-    "selectivityFoldOverBche": 515,
+    "humanBcheMedianIc50Nm": 8200.0,
+    "selectivityFoldOverBche": 512,
+    "sampleCountAche": 11,
+    "sampleCountBche": 3,
+    "bcheSelectivityBasis": "Phe295 and Phe297 restrict AChE's acyl pocket; human BChE substitutes smaller Leu286 and Val288.",
     "assays": [
       {
         "type": "IC50",
@@ -54,15 +96,15 @@
       },
       {
         "type": "IC50",
-        "valueNm": 16.0,
-        "pchembl": "7.80",
-        "description": "Inhibitory concentration against acetylcholinesterase (AChE) from human erythrocytes"
+        "valueNm": 40.0,
+        "pchembl": "7.40",
+        "description": "Inhibitory concentration required against acetylcholinesterase activity"
       },
       {
         "type": "IC50",
-        "valueNm": 8.0,
-        "pchembl": "8.10",
-        "description": "Compound was evaluated for the inhibition of acetylcholinesterase (AChE) in bovine erythrocytes"
+        "valueNm": 16.0,
+        "pchembl": "7.80",
+        "description": "Inhibitory concentration against acetylcholinesterase (AChE) from human erythrocytes"
       }
     ]
   },
@@ -78,6 +120,24 @@
     "proteinLengthAa": 614,
     "exonCount": 5,
     "uniprotId": "P22303",
+    "numberingNote": "UniProt P22303 counts the 31-aa signal peptide: PDB 4EY7 Ser203 = P22303 Ser234 (Torpedo Ser200).",
+    "isoforms": [
+      {
+        "name": "AChE-T (tailed)",
+        "location": "Brain synapses & skeletal muscle NMJ",
+        "role": "Forms tetramers anchored by PRiMA (CNS) or ColQ (muscle)."
+      },
+      {
+        "name": "AChE-H (hydrophobic)",
+        "location": "Red blood cell membranes",
+        "role": "GPI-anchored dimer carrying the Yt (Cartwright) blood group antigen."
+      },
+      {
+        "name": "AChE-R (readthrough)",
+        "location": "Soluble monomer (stress-induced)",
+        "role": "Upregulated under acute stress or cholinergic inhibitor exposure."
+      }
+    ],
     "gtexDataset": "gtex_v10",
     "gtexGencodeId": "ENSG00000087085.16",
     "topTissues": [
@@ -123,7 +183,7 @@
       "url": "https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines"
     },
     {
-      "name": "ChEMBL (CHEMBL502 / CHEMBL220)",
+      "name": "ChEMBL (CHEMBL502 / CHEMBL220 / CHEMBL1914)",
       "url": "https://chembl.gitbook.io/chembl-interface-documentation/about"
     },
     {

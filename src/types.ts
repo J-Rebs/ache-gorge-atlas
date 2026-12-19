@@ -4,7 +4,14 @@ export type ResidueRole = 'pas' | 'gorge' | 'acyl' | 'cas' | 'oxyanion' | 'triad
 
 export type MoietyId = 'indanone' | 'piperidine' | 'benzyl' | 'linker';
 
-export type InteractionType = 'hbond' | 'water_bridge' | 'pi_stack' | 'cation_pi' | 'triad_relay';
+export type InteractionType =
+  | 'hbond'
+  | 'water_bridge'
+  | 'pi_stack'
+  | 'cation_pi'
+  | 'triad_relay'
+  | 'triad_perturbed'
+  | 'steric_wall';
 
 export type ThemeFamily = 'verde' | 'azulejo';
 export type ColorMode = 'light' | 'dark';
@@ -22,11 +29,16 @@ export interface AtomRecord {
   elem: string;
   pos: Vec3;
   moiety?: MoietyId;
+  formalCharge?: number;
+  chirality?: 'R' | 'S';
 }
+
+export type BondTuple = [number, number, number]; // [atomA, atomB, bondOrder (1 | 1.5 | 2)]
 
 export interface ResidueRecord {
   id: string;
   resi: number;
+  uniprotResi: number;
   resn: string;
   label: string;
   role: ResidueRole;
@@ -34,7 +46,24 @@ export interface ResidueRecord {
   center: Vec3;
   ca: Vec3;
   atoms: AtomRecord[];
-  bonds: [number, number][];
+  bonds: BondTuple[];
+}
+
+export interface DisulfideRecord {
+  id: string;
+  resA: string;
+  resB: string;
+  p1: Vec3;
+  p2: Vec3;
+  distance: number;
+}
+
+export interface GlycanRecord {
+  id: string;
+  name: string;
+  chain: string;
+  pos: Vec3;
+  atomCount: number;
 }
 
 export interface MoietyInfo {
@@ -47,8 +76,10 @@ export interface MoietyInfo {
 export interface LigandRecord {
   id: string;
   name: string;
+  enantiomer: string;
+  protonationNote: string;
   atoms: AtomRecord[];
-  bonds: [number, number][];
+  bonds: BondTuple[];
   moieties: MoietyInfo[];
 }
 
@@ -68,6 +99,8 @@ export interface InteractionRecord {
   p1: Vec3;
   p2: Vec3;
   distance: number;
+  planeDistance?: number;
+  tiltDeg?: number;
   note: string;
   n1?: Vec3;
   n2?: Vec3;
@@ -95,11 +128,18 @@ export interface AcheStructureData {
     chain: string;
     ligandId: string;
     ligandName: string;
+    enantiomer: string;
     backboneCount: number;
+    dimerBackboneCount: number;
     originOffset: Vec3;
+    numberingOffset: number;
+    numberingNote: string;
     rcsbUrl: string;
   };
   backbone: BackbonePoint[];
+  dimerBackbone: BackbonePoint[];
+  disulfides: DisulfideRecord[];
+  glycans: GlycanRecord[];
   residues: ResidueRecord[];
   ligand: LigandRecord;
   waters: WaterRecord[];
@@ -108,9 +148,22 @@ export interface AcheStructureData {
   regions: GorgeRegion[];
 }
 
+export interface ComparatorDrug {
+  name: string;
+  chemblId: string;
+  pubchemCid: number;
+  humanAcheMedianIc50Nm: number | null;
+  humanBcheMedianIc50Nm: number | null;
+  selectivityFoldOverBche: number | null;
+  mechanismClass: string;
+  note: string;
+}
+
 export interface ScienceTelemetryData {
   drug: {
     name: string;
+    enantiomer: string;
+    clinicalForm: string;
     chemblId: string;
     pubchemCid: number;
     maxPhase: number;
@@ -122,23 +175,37 @@ export interface ScienceTelemetryData {
     hbd: number;
     hba: number;
     rotatableBonds: number;
+    pKa: number;
+    protonationAtPh74: string;
+    lipinskiRo5Pass: boolean;
+    bbbNote: string;
+    peripheralSideEffects: string;
+    halfLifeHours: number;
+    symptomaticDisclaimer: string;
     smiles: string;
+    isomericSmilesR: string;
     inChiKey: string;
     mechanism: string;
-    comparators: {
+    comparators: ComparatorDrug[];
+    inhibitorClasses: {
       name: string;
-      pubchemCid: number;
-      note: string;
+      example: string;
+      mechanism: string;
     }[];
   };
   bioactivity: {
     targetChemblId: string;
+    targetOrganism: string;
     targetName: string;
+    bcheTargetChemblId: string;
     humanAcheMedianIc50Nm: number | null;
     humanAcheIc50RangeNm: [number, number] | null;
     humanAcheKiNm: number | null;
     humanBcheMedianIc50Nm: number | null;
     selectivityFoldOverBche: number | null;
+    sampleCountAche: number;
+    sampleCountBche: number;
+    bcheSelectivityBasis: string;
     assays: {
       type: string;
       valueNm: number;
@@ -158,6 +225,12 @@ export interface ScienceTelemetryData {
     proteinLengthAa: number;
     exonCount: number;
     uniprotId: string;
+    numberingNote: string;
+    isoforms: {
+      name: string;
+      location: string;
+      role: string;
+    }[];
     gtexDataset: string;
     gtexGencodeId: string;
     topTissues: {
@@ -195,6 +268,9 @@ export interface SceneLayersState {
   showGorgeSurface: boolean;
   showLabels: boolean;
   showBackbone: boolean;
+  showDimer: boolean;
+  showPtms: boolean;
+  cpkColors: boolean;
 }
 
 export interface SceneSelection {

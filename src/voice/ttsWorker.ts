@@ -3,12 +3,16 @@ import { env, pipeline } from '@huggingface/transformers';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+if (env.backends?.onnx?.wasm) {
+  env.backends.onnx.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/';
+}
 
 const MODEL_ID = 'onnx-community/Supertonic-TTS-2-ONNX';
 const VOICE_BASE_URL = 'https://huggingface.co/onnx-community/Supertonic-TTS-2-ONNX/resolve/main/voices/';
 
 interface TtsWorkerMsgIn {
   type: 'load' | 'synthesize' | 'dispose';
+  preferDevice?: 'wasm' | 'webgpu';
   reqId?: number;
   text?: string;
   voiceId?: string;
@@ -61,7 +65,7 @@ async function disposeEngine(): Promise<void> {
   fileProgress.clear();
 }
 
-async function loadEngine(): Promise<void> {
+async function loadEngine(preferDevice: 'wasm' | 'webgpu' = 'webgpu'): Promise<void> {
   if (ttsPipe && activeDevice) {
     post({ type: 'status', status: 'ready', device: activeDevice });
     return;
@@ -93,8 +97,9 @@ async function loadEngine(): Promise<void> {
 
   const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
 
-  // Try WebGPU first for blazing fast neural synthesis, then cleanly fall back to WASM
-  const attempts: ('webgpu' | 'wasm')[] = hasWebGpu ? ['webgpu', 'wasm'] : ['wasm'];
+  // Respect preferDevice so Supertonic-2 uses WASM when LFM3 already holds WebGPU VRAM
+  const attempts: ('webgpu' | 'wasm')[] =
+    preferDevice === 'wasm' || !hasWebGpu ? ['wasm'] : ['webgpu', 'wasm'];
   let lastError: unknown = null;
 
   for (const device of attempts) {
@@ -165,7 +170,7 @@ self.onmessage = async (event: MessageEvent<TtsWorkerMsgIn>) => {
   const msg = event.data;
   switch (msg.type) {
     case 'load':
-      await loadEngine();
+      await loadEngine(msg.preferDevice ?? 'webgpu');
       break;
     case 'synthesize':
       if (typeof msg.reqId === 'number' && msg.text) {

@@ -439,14 +439,28 @@ export class VoiceController {
     }
   }
 
-  loadNeuralVoice(): void {
+  loadNeuralVoice(preferDevice: 'wasm' | 'webgpu' = 'wasm'): void {
     this.ensureAudioContext();
     const w = this.ensureWorker();
     this.neuralStatus = 'downloading';
     this.neuralProgress = 0;
-    this.neuralDetail = 'Preparing neural voice…';
+    this.neuralDetail = preferDevice === 'wasm' ? 'Preparing neural voice (WASM)…' : 'Preparing neural voice (WebGPU)…';
     this.onNeuralStatusChange?.({ status: 'downloading', progress: 0, detail: this.neuralDetail });
-    w.postMessage({ type: 'load' });
+    w.postMessage({ type: 'load', preferDevice });
+  }
+
+  cancelNeuralLoad(): void {
+    if (this.ttsWorker) {
+      this.ttsWorker.terminate();
+      this.ttsWorker = null;
+    }
+    this.synthQueue = [];
+    this.synthInFlight = false;
+    this.reqEpochMap.clear();
+    this.neuralStatus = 'idle';
+    this.neuralProgress = 0;
+    this.neuralDetail = 'Cancelled';
+    this.onNeuralStatusChange?.({ status: 'idle', progress: 0, detail: 'Cancelled' });
   }
 
   getNeuralStatus(): NeuralStatusInfo {
