@@ -1,0 +1,142 @@
+{
+  "drug": {
+    "name": "Donepezil",
+    "chemblId": "CHEMBL502",
+    "pubchemCid": 3152,
+    "maxPhase": 4,
+    "formula": "C24H29NO3",
+    "molecularWeight": 379.5,
+    "exactMass": 379.21474379,
+    "xLogP": 4.3,
+    "tpsa": 38.8,
+    "hbd": 0,
+    "hba": 4,
+    "rotatableBonds": 6,
+    "smiles": "COC1=C(C=C2C(=C1)CC(C2=O)CC3CCN(CC3)CC4=CC=CC=C4)OC",
+    "inChiKey": "ADEBPBSSDYVVLD-UHFFFAOYSA-N",
+    "mechanism": "By inhibiting the acetylcholinesterase enzyme, donepezil improves the cognitive and behavioral signs and symptoms of Alzheimer's Disease, which may include apathy, aggression, confusion, and psychosis.",
+    "comparators": [
+      {
+        "name": "Galantamine",
+        "pubchemCid": 9651,
+        "note": "Reversible competitive AChE inhibitor & nicotinic allosteric modulator."
+      },
+      {
+        "name": "Rivastigmine",
+        "pubchemCid": 77991,
+        "note": "Pseudo-irreversible carbamate inhibitor targeting both AChE and BChE."
+      }
+    ]
+  },
+  "bioactivity": {
+    "targetChemblId": "CHEMBL220",
+    "targetName": "Human Acetylcholinesterase",
+    "humanAcheMedianIc50Nm": 12.0,
+    "humanAcheIc50RangeNm": [
+      2.33,
+      23.1
+    ],
+    "humanAcheKiNm": 20.5,
+    "humanBcheMedianIc50Nm": 6175.0,
+    "selectivityFoldOverBche": 515,
+    "assays": [
+      {
+        "type": "IC50",
+        "valueNm": 2.33,
+        "pchembl": "8.63",
+        "description": "Inhibition of acetylcholinesterase (AChE) of human red blood cell (type XIII) by modified radiometric AChE assay"
+      },
+      {
+        "type": "IC50",
+        "valueNm": 16.0,
+        "pchembl": "7.80",
+        "description": "In vitro inhibition of acetylcholinesterase from human erythrocytes"
+      },
+      {
+        "type": "IC50",
+        "valueNm": 16.0,
+        "pchembl": "7.80",
+        "description": "Inhibitory concentration against acetylcholinesterase (AChE) from human erythrocytes"
+      },
+      {
+        "type": "IC50",
+        "valueNm": 8.0,
+        "pchembl": "8.10",
+        "description": "Compound was evaluated for the inhibition of acetylcholinesterase (AChE) in bovine erythrocytes"
+      }
+    ]
+  },
+  "genomics": {
+    "symbol": "ACHE",
+    "ensemblGeneId": "ENSG00000087085",
+    "description": "acetylcholinesterase (Yt blood group) [Source:HGNC Symbol;Acc:HGNC:108]",
+    "assembly": "GRCh38",
+    "locus": "chr7:100889993-100897022",
+    "strand": -1,
+    "maneSelectTranscript": "ENST00000241069.11",
+    "proteinId": "ENSP00000241069",
+    "proteinLengthAa": 614,
+    "exonCount": 5,
+    "uniprotId": "P22303",
+    "gtexDataset": "gtex_v10",
+    "gtexGencodeId": "ENSG00000087085.16",
+    "topTissues": [
+      {
+        "id": "Brain_Hypothalamus",
+        "name": "Brain Hypothalamus",
+        "medianTpm": 75.98,
+        "uberon": "UBERON:0001898"
+      },
+      {
+        "id": "Brain_Cerebellum",
+        "name": "Brain Cerebellum",
+        "medianTpm": 72.43,
+        "uberon": "UBERON:0002037"
+      },
+      {
+        "id": "Brain_Cerebellar_Hemisphere",
+        "name": "Brain Cerebellar Hemisphere",
+        "medianTpm": 64.83,
+        "uberon": "UBERON:0002037"
+      },
+      {
+        "id": "Brain_Nucleus_accumbens_basal_ganglia",
+        "name": "Brain Nucleus accumbens basal ganglia",
+        "medianTpm": 26.88,
+        "uberon": "UBERON:0001882"
+      },
+      {
+        "id": "Muscle_Skeletal",
+        "name": "Muscle Skeletal",
+        "medianTpm": 23.56,
+        "uberon": "UBERON:0011907"
+      }
+    ]
+  },
+  "attributions": [
+    {
+      "name": "RCSB PDB (4EY7)",
+      "url": "https://www.rcsb.org/structure/4EY7"
+    },
+    {
+      "name": "PubChem (CID 3152)",
+      "url": "https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines"
+    },
+    {
+      "name": "ChEMBL (CHEMBL502 / CHEMBL220)",
+      "url": "https://chembl.gitbook.io/chembl-interface-documentation/about"
+    },
+    {
+      "name": "Ensembl (GRCh38)",
+      "url": "https://useast.ensembl.org/index.html"
+    },
+    {
+      "name": "GTEx Portal (v10)",
+      "url": "https://gtexportal.org/home/license"
+    },
+    {
+      "name": "PubMed / NCBI",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/disclaimer/"
+    }
+  ]
+}

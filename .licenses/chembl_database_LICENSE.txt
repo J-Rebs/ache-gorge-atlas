@@ -1,0 +1,4 @@
+ChEMBL Database License Notification
+Recorded: 2026-12-18T20:54:00-06:00
+User notified to review ChEMBL terms and documentation:
+- https://chembl.gitbook.io/chembl-interface-documentation/about

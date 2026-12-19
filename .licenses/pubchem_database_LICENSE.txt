@@ -1,0 +1,5 @@
+PubChem Database License Notification
+Recorded: 2026-12-18T20:54:00-06:00
+User notified to review PubChem citation and PUG-REST terms:
+- https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines
+- https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest

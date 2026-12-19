@@ -1,0 +1,233 @@
+[
+  {
+    "id": "pmid_23035744",
+    "pmid": "23035744",
+    "doi": "10.1021/jm300871x",
+    "title": "Structures of human acetylcholinesterase in complex with pharmacologically important ligands",
+    "authors": "Cheung J, Rudolph MJ, Burshteyn F et al.",
+    "journal": "Journal of medicinal chemistry",
+    "year": "2012",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/23035744/",
+    "abstract": "Human acetylcholinesterase (AChE) is a significant target for therapeutic drugs. Here we present high resolution crystal structures of human AChE, alone and in complexes with drug ligands; donepezil, an Alzheimer's disease drug, binds differently to human AChE than it does to Torpedo AChE. These crystals of human AChE provide a more accurate platform for further drug development than previously available.",
+    "keyTakeaway": "Primary crystal structure report for PDB 4EY7 (human AChE\u2013donepezil, 2.35 \u00c5), revealing the dual-site binding span and water-mediated network.",
+    "linkedRegions": [
+      "overview",
+      "pas_entrance",
+      "water_bridges",
+      "acyl_pocket",
+      "cas_choline_site"
+    ],
+    "linkedResidues": [
+      "TRP286",
+      "PHE295",
+      "TYR337",
+      "TYR341",
+      "TRP86"
+    ]
+  },
+  {
+    "id": "pmid_1678899",
+    "pmid": "1678899",
+    "doi": null,
+    "title": "Atomic structure of acetylcholinesterase from Torpedo californica: a prototypic acetylcholine-binding protein",
+    "authors": "Sussman JL, Harel M, Frolow F et al.",
+    "journal": "Science (New York, N.Y.)",
+    "year": "1991",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/1678899/",
+    "abstract": "The three-dimensional structure of acetylcholinesterase from Torpedo californica electric organ has been determined by x-ray analysis to 2.8 angstrom resolution. The form crystallized is the glycolipid-anchored homodimer that was purified subsequent to solubilization with a bacterial phosphatidylinositol-specific phospholipase C. The enzyme monomer is an alpha/beta protein that contains 537 amino acids. It consists of a 12-stranded mixed beta sheet surrounded by 14 alpha helices and bears a striking resemblance to several hydrolase structures including dienelactone hydrolase, serine carboxypeptidase-II, three neutral lipases, and haloalkane dehalogenase. The active site is unusual because it contains Glu, not Asp, in the Ser-His-acid catalytic triad and because the relation of the triad to the rest of the protein approximates a mirror image of that seen in the serine proteases. Furthermo",
+    "keyTakeaway": "Landmark first atomic structure of AChE (Torpedo californica) uncovering the deep, narrow 20 \u00c5 aromatic gorge.",
+    "linkedRegions": [
+      "overview",
+      "aromatic_gorge",
+      "catalytic_triad"
+    ],
+    "linkedResidues": [
+      "SER203",
+      "HIS447",
+      "GLU334",
+      "TRP86"
+    ]
+  },
+  {
+    "id": "pmid_8506359",
+    "pmid": "8506359",
+    "doi": null,
+    "title": "An electrostatic mechanism for substrate guidance down the aromatic gorge of acetylcholinesterase",
+    "authors": "Ripoll DR, Faerman CH, Axelsen PH et al.",
+    "journal": "Proceedings of the National Academy of Sciences of the United States of America",
+    "year": "1993",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/8506359/",
+    "abstract": "Electrostatic calculations based on the recently solved crystal structure of acetylcholinesterase (acetylcholine acetylhydrolase, EC 3.1.1.7) indicate that this enzyme has a strong electrostatic dipole. The dipole is aligned with the gorge leading to its active site, so that a positively charged substrate will be drawn to the active site by its electrostatic field. Within the gorge, aromatic side chains appear to shield the substrate from direct interaction with most of the negatively charged residues that give rise to the dipole. The affinity of quaternary ammonium compounds for aromatic rings, coupled with this electrostatic force, may work in concert to create a selective and efficient substrate-binding site in acetylcholinesterase and explain why the active site is situated at the bottom of a deep gorge lined with aromatic residues.",
+    "keyTakeaway": "Proposes how the electrostatic field and aromatic lining of the gorge guide positively charged acetylcholine rapidly to the active site.",
+    "linkedRegions": [
+      "aromatic_gorge",
+      "pas_entrance",
+      "cas_choline_site"
+    ],
+    "linkedResidues": [
+      "TRP286",
+      "TRP86",
+      "ASP74",
+      "TYR124",
+      "PHE338"
+    ]
+  },
+  {
+    "id": "pmid_32096991",
+    "pmid": "32096991",
+    "doi": "10.1021/acs.jcim.9b01073",
+    "title": "Donepezil Inhibits Acetylcholinesterase via Multiple Binding Modes at Room Temperature",
+    "authors": "Silva MA, Kiametis AS, Treptow W",
+    "journal": "Journal of chemical information and modeling",
+    "year": "2020",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/32096991/",
+    "abstract": "Donepezil is a second generation acetylcholinesterase (AChE) inhibitor for treatment of Alzheimer's disease (AD). AChE is important for neurotransmission at neuromuscular junctions and cholinergic brain synapses by hydrolyzing acetylcholine into acetate and choline. In vitro data support that donepezil is a reversible, mixed competitive and noncompetitive inhibitor of AChE. The experimental fact then suggests a more complex binding mechanism beyond the molecular view in X-ray models resolved at cryogenic temperatures that show a unique binding mode of donepezil in the active site of the enzyme. Aiming at clarifying the mechanism behind that mixed competitive and noncompetitive nature of the inhibitor, we have applied molecular dynamics (MD) simulations and docking and free-energy calculations to investigate microscopic details and energetics of donepezil association for conditions of sub",
+    "keyTakeaway": "Room-temperature crystallography and MD study demonstrating conformational flexibility and multiple binding modes of donepezil inside AChE.",
+    "linkedRegions": [
+      "overview",
+      "water_bridges",
+      "pas_entrance",
+      "cas_choline_site"
+    ],
+    "linkedResidues": [
+      "TRP286",
+      "TRP86",
+      "TYR337",
+      "PHE295"
+    ]
+  },
+  {
+    "id": "pmid_28503857",
+    "pmid": "28503857",
+    "doi": "10.1111/jnc.13992",
+    "title": "Recent developments in structural studies on acetylcholinesterase",
+    "authors": "Silman I, Sussman JL",
+    "journal": "Journal of neurochemistry",
+    "year": "2017",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/28503857/",
+    "abstract": "This review focuses on several recent developments concerning structure-function relationships in vertebrate acetylcholinesterase. These include studies on high-resolution structures of human acetylcholinesterase and its complexes; the first crystal structure of a snake venom acetylcholinesterase, in which open and closed states of the 'back door' are visualized; a powerful algorithm for redesigning proteins for enhanced expression in prokaryotic systems, as applied to human acetylcholinesterase, which has hitherto been an intractable target; in\u00a0situ implementation of 'click chemistry' in crystalline acetylcholinesterase, which yields novel insights into the steric and dynamic changes involved in the reaction within the active-site gorge; and a study that demonstrates the effect of crystallization conditions on ligand alignment within a protein complex, in this case the methylene blue-To",
+    "keyTakeaway": "Modern structural review synthesizing advances in human AChE inhibitor complexes, gorge plasticity, and drug design.",
+    "linkedRegions": [
+      "overview",
+      "pas_entrance",
+      "acyl_pocket",
+      "water_bridges"
+    ],
+    "linkedResidues": [
+      "TRP286",
+      "PHE295",
+      "PHE297",
+      "TYR341"
+    ]
+  },
+  {
+    "id": "pmid_12197759",
+    "pmid": "12197759",
+    "doi": null,
+    "title": "Role of the catalytic triad and oxyanion hole in acetylcholinesterase catalysis: an ab initio QM/MM study",
+    "authors": "Zhang Y, Kua J, McCammon JA",
+    "journal": "Journal of the American Chemical Society",
+    "year": "2002",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/12197759/",
+    "abstract": "The initial step of the acylation reaction catalyzed by acetylcholinesterase (AChE) has been studied by a combined ab initio quantum mechanical/molecular mechanical (QM/MM) approach. The reaction proceeds through the nucleophilic addition of the Ser203 O to the carbonyl C of acetylcholine, and the reaction is facilitated by simultaneous proton transfer from Ser203 to His447. The calculated potential energy barrier at the MP2(6-31+G) QM/MM level is 10.5 kcal/mol, consistent with the experimental reaction rate. The third residue of the catalytic triad, Glu334, is found to be essential in stabilizing the transition state through electrostatic interactions. The oxyanion hole, formed by peptidic NH groups from Gly121, Gly122, and Ala204, is also found to play an important role in catalysis. Our calculations indicate that, in the AChE-ACh Michaelis complex, only two hydrogen bonds are formed b",
+    "keyTakeaway": "Ab initio QM/MM study dissecting how the Ser\u2013His\u2013Glu triad and three-point oxyanion hole lower the acylation barrier.",
+    "linkedRegions": [
+      "catalytic_triad"
+    ],
+    "linkedResidues": [
+      "SER203",
+      "HIS447",
+      "GLU334",
+      "GLY121",
+      "GLY122",
+      "ALA204"
+    ]
+  },
+  {
+    "id": "pmid_1517212",
+    "pmid": "1517212",
+    "doi": null,
+    "title": "Mutagenesis of human acetylcholinesterase. Identification of residues involved in catalytic activity and in polypeptide folding",
+    "authors": "Shafferman A, Kronman C, Flashner Y et al.",
+    "journal": "The Journal of biological chemistry",
+    "year": "1992",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/1517212/",
+    "abstract": "Evidence for the involvement of Ser-203, His-447, and Glu-334 in the catalytic triad of human acetylcholinesterase was provided by substitution of these amino acids by alanine residues. Of 20 amino acid positions mutated so far in human acetylcholinesterase (AChE), these three were unique in abolishing detectable enzymatic activity (less than 0.0003 of wild type), yet allowing proper production, folding, and secretion. This is the first biochemical evidence for the involvement of a glutamate in a hydrolase triad (Schrag, J.D., Li, Y., Wu, M., and Cygler, M. (1991) Nature 351, 761-764), supporting the x-ray crystal structure data of the Torpedo californica acetylcholinesterase (Sussman, J.L., Harel, M., Frolow, F., Oefner, C., Goldman, A., Toker, L. and Silman, I. (1991) Science 253, 872-879). Attempts to convert the AChE triad into a Cys-His-Glu or Ser-His-Asp configuration by site-direc",
+    "keyTakeaway": "Classic site-directed mutagenesis identifying human AChE residues essential for catalytic turnover and substrate recognition.",
+    "linkedRegions": [
+      "catalytic_triad",
+      "cas_choline_site"
+    ],
+    "linkedResidues": [
+      "SER203",
+      "HIS447",
+      "GLU334",
+      "GLU202"
+    ]
+  },
+  {
+    "id": "pmid_34546589",
+    "pmid": "34546589",
+    "doi": "10.1002/prot.26243",
+    "title": "The protonation state of Glu202 in acetylcholinesterase",
+    "authors": "Wang J, Lai S, Kong Y et al.",
+    "journal": "Proteins",
+    "year": "2022",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/34546589/",
+    "abstract": "Acetylcholinesterase (AChE) is the crucial enzyme in the central nervous system. It is the target of various organophosphorus nerve agents and pesticides, and the inhibition of AChE is a therapeutic strategy for the treatment of various neurological-related diseases. The Glu202 is a key residue adjacent to the catalytic His447 and plays important role in catalysis. Although the Glu202 has long been considered as negatively charged in many studies, more and more evidences support a protonated Glu202. However, Glu202 is freely accessible by solvent, and thus it seems more reasonable for Glu202 to majorly take the deprotonated state. In the present work, we carried out a series of molecular dynamics simulations with the Glu202 adopting different protonation states. Our results show that the protonated Glu202 is important in maintaining the key hydrogen bond network that supports the catalyt",
+    "keyTakeaway": "Investigates the protonation state of Glu202 adjacent to Ser203 and its impact on active-site electrostatics.",
+    "linkedRegions": [
+      "catalytic_triad",
+      "cas_choline_site"
+    ],
+    "linkedResidues": [
+      "GLU202",
+      "SER203",
+      "HIS447"
+    ]
+  },
+  {
+    "id": "pmid_8122110",
+    "pmid": "8122110",
+    "doi": null,
+    "title": "Open \"back door\" in a molecular dynamics simulation of acetylcholinesterase",
+    "authors": "Gilson MK, Straatsma TP, McCammon JA et al.",
+    "journal": "Science (New York, N.Y.)",
+    "year": "1994",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/8122110/",
+    "abstract": "The enzyme acetylcholinesterase generates a strong electrostatic field that can attract the cationic substrate acetylcholine to the active site. However, the long and narrow active site gorge seems inconsistent with the enzyme's high catalytic rate. A molecular dynamics simulation of acetylcholinesterase in water reveals the transient opening of a short channel, large enough to pass a water molecule, through a thin wall of the active site near tryptophan-84. This simulation suggests that substrate, products, or solvent could move through this \"back door,\" in addition to the entrance revealed by the crystallographic structure. Electrostatic calculations show a strong field at the back door, oriented to attract the substrate and the reaction product choline and to repel the other reaction product, acetate. Analysis of the open back door conformation suggests a mutation that could seal the ",
+    "keyTakeaway": "Molecular dynamics simulation identifying a transient 'back door' opening near Trp86 that could clear hydrolysis products.",
+    "linkedRegions": [
+      "aromatic_gorge",
+      "cas_choline_site"
+    ],
+    "linkedResidues": [
+      "TRP86",
+      "TYR133",
+      "TYR449"
+    ]
+  },
+  {
+    "id": "pmid_31882733",
+    "pmid": "31882733",
+    "doi": "10.1038/s41598-019-56463-2",
+    "title": "Phenoxyethyl Piperidine/Morpholine Derivatives as PAS and CAS Inhibitors of Cholinesterases: Insights for Future Drug Design",
+    "authors": "Pourshojaei Y, Abiri A, Eskandari K et al.",
+    "journal": "Scientific reports",
+    "year": "2019",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31882733/",
+    "abstract": "Acetylcholinesterase (AChE) catalyzes the conversion of A\u03b2 peptide to its aggregated form and the peripheral anionic site (PAS) of AChE is mainly involved in this phenomenon. Also catalytic active site (CAS) of donepezil stimulates the break-down of acetylcholine (ACh) and depletion of ACh in cholinergic synapses are well established in brains of patients with AD. In this study, a set of compounds bearing phenoxyethyl amines were synthesized and their inhibitory activity toward electric eel AChE (eeAChE) and equine butyrylcholinesterase (eqBuChE) were evaluated. Molecular dynamics (MD) was employed to record the binding interactions of best compounds against human cholinesterases (hAChE and hBuChE) as well as donepezil as reference drug. In vitro results revealed that compound 5c is capable of inhibiting eeAChE activity at IC50 of 0.50\u2009\u00b5M while no inhibitory activity was found for eqBuCh",
+    "keyTakeaway": "Illustrates dual-binding PAS/CAS piperidine scaffolds inspired by donepezil's aromatic gorge bridging strategy.",
+    "linkedRegions": [
+      "pas_entrance",
+      "cas_choline_site",
+      "aromatic_gorge"
+    ],
+    "linkedResidues": [
+      "TRP286",
+      "TYR341",
+      "TRP86",
+      "TYR337"
+    ]
+  }
+]

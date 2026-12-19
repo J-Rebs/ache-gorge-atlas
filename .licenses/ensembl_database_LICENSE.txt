@@ -1,0 +1,5 @@
+Ensembl Database License Notification
+Recorded: 2026-12-18T20:54:00-06:00
+User notified to review Ensembl terms and REST API documentation:
+- https://useast.ensembl.org/index.html
+- https://github.com/Ensembl/ensembl-rest/wiki

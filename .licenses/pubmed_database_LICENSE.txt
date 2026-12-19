@@ -1,0 +1,5 @@
+PubMed Database License Notification
+Recorded: 2026-12-18T20:54:00-06:00
+User notified to review PubMed disclaimer, NCBI policies, and individual paper licenses:
+- https://pubmed.ncbi.nlm.nih.gov/disclaimer/
+- https://www.ncbi.nlm.nih.gov/home/about/policies/
