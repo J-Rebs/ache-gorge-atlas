@@ -1,6 +1,7 @@
 # AChE Gorge Atlas
 
 **Live Demo:** https://j-rebs.github.io/ache-gorge-atlas/
+**Sources & Methods:** https://j-rebs.github.io/ache-gorge-atlas/sources.html
 
 > **Experimental Prototype:** This repository is an **experimental testbed** exploring what you can build by combining:
 > 1. **Google Antigravity's Science, Chemistry, Genomics, and Scientific Literature plugins** (curating real crystallographic, pharmacological, genomic, expression, and PubMed literature data at build time into compact static JSON bundles), and

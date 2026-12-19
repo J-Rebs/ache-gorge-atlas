@@ -569,6 +569,10 @@ async function boot(): Promise<void> {
               <span class="status-dot ${dotClass}"></span>
               <span>${escapeHtml(statusText)}</span>
             </span>
+            <a class="icon-btn" href="./sources.html" aria-label="Sources and methods">
+              <span class="material-symbols-outlined">menu_book</span>
+              <span class="hide-mobile">Sources &amp; Methods</span>
+            </a>
             <button type="button" class="icon-btn" id="btn-theme-family" aria-label="Switch theme style">
               <span class="material-symbols-outlined">palette</span>
               <span class="hide-mobile">${state.themeFamily === 'verde' ? 'Verde Glass' : 'Azulejo'}</span>
@@ -947,6 +951,7 @@ async function boot(): Promise<void> {
       </div>
       <div class="attribution-bar">
         Citations retrieved via PubMed / NCBI E-utilities — review paper licenses and NCBI policies before redistribution.
+        <a class="lit-link" href="./sources.html" style="margin-left:6px;">Read full Sources &amp; Methods →</a>
       </div>
     `;
   }
