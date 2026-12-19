@@ -17,9 +17,10 @@ import type { DocentMode } from '../types.ts';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
-// Serve ORT WASM from jsDelivr CDN to avoid bundling the 26 MB .wasm file inside GH Pages dist/
-if (env.backends?.onnx?.wasm) {
-  env.backends.onnx.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/';
+// Use @huggingface/transformers' version-matched object CDN default (keeps WASM cache intact).
+// Avoid SharedArrayBuffer errors on non-COOP/COEP hosts like GitHub Pages.
+if (env.backends?.onnx?.wasm && !self.crossOriginIsolated) {
+  env.backends.onnx.wasm.numThreads = 1;
 }
 
 interface WorkerMessageIn {
@@ -143,8 +144,9 @@ async function loadModel(modelId: string, dtype: 'q4f16' | 'q4'): Promise<void> 
 async function generateOnce(
   conversation: ChatTurn[],
   enableThinking: boolean,
-  onStream: (rawAccumulated: string, chunkCount: number, elapsedMs: number) => void,
-): Promise<{ raw: string; chunks: number; elapsedMs: number }> {
+  includeTools: boolean,
+  onStream: (rawAccumulated: string, chunkCount: number, decodeMs: number) => void,
+): Promise<{ raw: string; decodedTokens: number; decodeMs: number; totalMs: number }> {
   if (!model || !tokenizer) throw new Error('Model is not loaded.');
 
   const tok = tokenizer as unknown as {
@@ -158,7 +160,7 @@ async function generateOnce(
   let renderedPrompt: string;
   try {
     renderedPrompt = tok.apply_chat_template(conversation, {
-      tools: TOOL_SCHEMAS,
+      ...(includeTools ? { tools: TOOL_SCHEMAS } : {}),
       tokenize: false,
       add_generation_prompt: true,
       enable_thinking: enableThinking,
@@ -180,52 +182,26 @@ async function generateOnce(
   let rawAccumulated = '';
   let chunkCount = 0;
   const startedAt = performance.now();
+  let firstTokenAt: number | null = null;
 
   const streamer = new TextStreamer(tokenizer, {
     skip_prompt: true,
     skip_special_tokens: false,
     callback_function: (chunk: string) => {
+      if (firstTokenAt === null) firstTokenAt = performance.now();
       rawAccumulated += chunk;
       chunkCount += 1;
-      onStream(rawAccumulated, chunkCount, Math.max(1, performance.now() - startedAt));
+      onStream(rawAccumulated, chunkCount, Math.max(1, performance.now() - firstTokenAt));
     },
   });
 
   stoppingCriteria = new InterruptableStoppingCriteria();
 
-  // Attempt safe 256-token prefill chunking for long prompts when supported by model.forward
-  let chunkedKv: unknown = null;
-  if (promptLen > 256 && typeof (model as unknown as { forward?: unknown }).forward === 'function') {
-    try {
-      const mAny = model as unknown as { forward: (args: Record<string, unknown>) => Promise<{ past_key_values?: unknown }> };
-      const chunkSize = 256;
-      const limit = promptLen - 1; // Leave last token for generate()
-      for (let start = 0; start < limit; start += chunkSize) {
-        const end = Math.min(limit, start + chunkSize);
-        if (inputs.input_ids.slice && inputs.attention_mask?.slice) {
-          const idsChunk = inputs.input_ids.slice(null, [start, end]);
-          const maskChunk = inputs.attention_mask.slice(null, [0, end]);
-          const fwd = await mAny.forward({
-            input_ids: idsChunk,
-            attention_mask: maskChunk,
-            past_key_values: chunkedKv ?? undefined,
-            use_cache: true,
-          });
-          chunkedKv = fwd.past_key_values ?? null;
-        } else {
-          break;
-        }
-      }
-    } catch {
-      chunkedKv = null;
-    }
-  }
-
   const genFn = (model as unknown as {
-    generate: (opts: Record<string, unknown>) => Promise<{ slice: (a: unknown, b: unknown[]) => unknown }>;
+    generate: (opts: Record<string, unknown>) => Promise<{ dims?: number[]; slice: (a: unknown, b: unknown[]) => unknown }>;
   }).generate.bind(model);
 
-  const genOpts: Record<string, unknown> = {
+  const outputTokens = await genFn({
     ...inputs,
     max_new_tokens: enableThinking ? 640 : 340,
     do_sample: true,
@@ -234,20 +210,23 @@ async function generateOnce(
     repetition_penalty: 1.1,
     stopping_criteria: stoppingCriteria,
     streamer,
-  };
-  if (chunkedKv) {
-    genOpts.past_key_values = chunkedKv;
-  }
+  });
 
-  const outputTokens = await genFn(genOpts);
-  const elapsedMs = Math.max(1, performance.now() - startedAt);
+  const finishedAt = performance.now();
+  const totalMs = Math.max(1, finishedAt - startedAt);
+  const decodeMs = Math.max(1, firstTokenAt !== null ? finishedAt - firstTokenAt : totalMs);
+  const totalSeqLen = outputTokens?.dims?.[1];
+  const decodedTokens =
+    typeof totalSeqLen === 'number' && totalSeqLen > promptLen
+      ? totalSeqLen - promptLen
+      : Math.max(chunkCount, 1);
 
   if (!rawAccumulated.trim() && outputTokens && typeof outputTokens.slice === 'function') {
     const sliced = outputTokens.slice(null, [promptLen, null]);
     rawAccumulated = tok.decode(sliced, { skip_special_tokens: false });
   }
 
-  return { raw: rawAccumulated, chunks: Math.max(chunkCount, 1), elapsedMs };
+  return { raw: rawAccumulated, decodedTokens, decodeMs, totalMs };
 }
 
 function requestToolExecution(call: ParsedToolCall): Promise<unknown> {
@@ -274,33 +253,42 @@ async function runChatTurn(history: ChatTurn[], mode: DocentMode, enableThinking
 
   const allThinking: string[] = [];
   let finalText = '';
-  let totalChunks = 0;
+  let totalTokens = 0;
+  let totalDecodeMs = 0;
   let totalElapsedMs = 0;
 
   try {
+    // Up to 2 tool-calling rounds, followed by a guaranteed synthesis pass without tool schemas.
     for (let round = 0; round < 3; round++) {
+      const includeTools = round < 2;
       let streamPrefix = '';
-      const { raw, chunks, elapsedMs } = await generateOnce(conversation, enableThinking, (acc, count, ms) => {
-        const sanitized = sanitizeStreamingText(acc);
-        const liveTps = Number(((count / ms) * 1000).toFixed(1));
-        post({
-          type: 'stream',
-          round,
-          content: sanitized.display,
-          inToolCall: sanitized.inToolCall,
-          inThinking: sanitized.inThinking,
-          tokPerSec: liveTps,
-          tokens: totalChunks + count,
-        });
-        streamPrefix = sanitized.display;
-      });
-      totalChunks += chunks;
-      totalElapsedMs += elapsedMs;
+      const { raw, decodedTokens, decodeMs, totalMs } = await generateOnce(
+        conversation,
+        enableThinking,
+        includeTools,
+        (acc, count, ms) => {
+          const sanitized = sanitizeStreamingText(acc);
+          const liveTps = Number(((count / ms) * 1000).toFixed(1));
+          post({
+            type: 'stream',
+            round,
+            content: sanitized.display,
+            inToolCall: sanitized.inToolCall,
+            inThinking: sanitized.inThinking,
+            tokPerSec: liveTps,
+            tokens: totalTokens + count,
+          });
+          streamPrefix = sanitized.display;
+        },
+      );
+      totalTokens += decodedTokens;
+      totalDecodeMs += decodeMs;
+      totalElapsedMs += totalMs;
 
       const parsed = parseLfm3Output(raw);
       if (parsed.thinking) allThinking.push(parsed.thinking);
 
-      if (parsed.toolCalls.length === 0) {
+      if (!includeTools || parsed.toolCalls.length === 0) {
         finalText = parsed.content || streamPrefix;
         break;
       }
@@ -321,19 +309,15 @@ async function runChatTurn(history: ChatTurn[], mode: DocentMode, enableThinking
         const result = await requestToolExecution(tc);
         conversation.push({ role: 'tool', content: JSON.stringify(result) });
       }
-
-      if (round === 2 && !finalText) {
-        finalText = parsed.content || 'Updated the 3D scene based on your request.';
-      }
     }
 
     post({
       type: 'done',
-      content: finalText.trim(),
+      content: finalText.trim() || 'Updated the 3D scene based on your request.',
       thinking: allThinking.join('\n').trim(),
-      tokens: totalChunks,
+      tokens: totalTokens,
       latencyMs: Math.round(totalElapsedMs),
-      tokPerSec: Number(((totalChunks / Math.max(1, totalElapsedMs)) * 1000).toFixed(1)),
+      tokPerSec: Number(((totalTokens / Math.max(1, totalDecodeMs)) * 1000).toFixed(1)),
     });
     post({ type: 'status', status: 'ready', modelId: loadedModelId });
   } catch (err) {

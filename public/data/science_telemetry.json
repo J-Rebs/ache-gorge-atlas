@@ -2,9 +2,10 @@
   "drug": {
     "name": "Donepezil",
     "enantiomer": "(R)-donepezil in PDB 4EY7",
-    "clinicalForm": "Racemic (\u00b1) hydrochloride (Aricept); ~70 h half-life allows once-daily dosing",
+    "clinicalForm": "Racemic (\u00b1) hydrochloride (Aricept); ~70 h half-life allows once-daily dosing (FDA label)",
     "chemblId": "CHEMBL502",
     "pubchemCid": 3152,
+    "pubchemCidR": 1150567,
     "maxPhase": 4,
     "formula": "C24H29NO3",
     "molecularWeight": 379.5,
@@ -15,36 +16,65 @@
     "hba": 4,
     "rotatableBonds": 6,
     "pKa": 8.9,
-    "protonationAtPh74": ">97% protonated (piperidine NH+) at physiological pH 7.4",
+    "pKaSourceNote": "Experimental potentiometric aqueous pKa \u2248 8.82\u20138.9 at 25 \u00b0C (literature/FDA chemistry data).",
+    "logD74Approx": "2.5\u20132.8",
+    "hbdPh74": 1,
+    "protonationAtPh74": "~96.9% protonated (piperidine NH+, HBD=1) at pH 7.4 (25 \u00b0C; Henderson\u2013Hasselbalch; ~93\u201394% at 37 \u00b0C)",
+    "protonationPercentPh7425C": 96.9,
     "lipinskiRo5Pass": true,
-    "bbbNote": "Low TPSA (38.8 \u00c5\u00b2) and lipophilicity (XLogP 4.3) support strong blood\u2013brain barrier penetration into the CNS.",
-    "peripheralSideEffects": "Peripheral AChE inhibition (GI tract, heart, skeletal muscle) drives common side effects like nausea, bradycardia, and muscle cramps.",
+    "bbbNote": "Neutral descriptors (TPSA 38.8 \u00c5\u00b2, XLogP3 4.3, HBD 0) reflect the ~3% free base; at pH 7.4, LogD\u2087.\u2084 (~2.5\u20132.8) governs passive BBB partitioning alongside weak P-gp (ABCB1) efflux.",
+    "cnsMpoNote": "Lipinski Ro5 predicts oral absorption, not CNS penetration. Under Pfizer CNS MPO (Wager et al. 2010), basic pKa 8.9 and XLogP3 4.3 incur moderate desirability penalties (~4.4/6).",
+    "pkNote": "Clinical PK (FDA label): t\u00bd \u2248 70 h, ~96% plasma protein bound (unbound fraction drives target occupancy), metabolized by CYP2D6/3A4 including active metabolite 6-O-desmethyl donepezil.",
+    "peripheralSideEffects": "Central (CTZ nausea, insomnia, vivid dreams) and peripheral (GI, bradycardia, muscle cramps) cholinergic effects.",
     "halfLifeHours": 70,
-    "symptomaticDisclaimer": "Donepezil provides modest symptomatic cognitive support in mild\u2013severe Alzheimer's disease; it does not halt underlying amyloid/tau neurodegeneration.",
+    "symptomaticDisclaimer": "Donepezil provides modest symptomatic cognitive support in mild\u2013severe Alzheimer's disease; it does not halt underlying amyloid/tau neurodegeneration or reliably treat agitation/aggression (CALM-AD, PMID:17914039).",
     "smiles": "COC1=C(C=C2C(=C1)CC(C2=O)CC3CCN(CC3)CC4=CC=CC=C4)OC",
-    "isomericSmilesR": "COc1cc2c(cc1OC)C(=O)[C@@H](CC1CCN(Cc3ccccc3)CC1)C2",
+    "isomericSmilesR": "COC1=C(C=C2C(=C1)C[C@H](C2=O)CC3CCN(CC3)CC4=CC=CC=C4)OC",
     "inChiKey": "ADEBPBSSDYVVLD-UHFFFAOYSA-N",
-    "mechanism": "By inhibiting the acetylcholinesterase enzyme, donepezil improves the cognitive and behavioral signs and symptoms of Alzheimer's Disease, which may include apathy, aggression, confusion, and psychosis.",
+    "inChiKeyR": "ADEBPBSSDYVVLD-HXUWFJFHSA-N",
+    "mechanism": "Reversible mixed-type dual-site inhibitor of acetylcholinesterase (spanning PAS & CAS), modestly stabilizing cognition and global function in Alzheimer's disease without halting neurodegeneration or outperforming placebo for clinically significant agitation/aggression (CALM-AD, Howard et al., NEJM 2007).",
     "comparators": [
       {
         "name": "Galantamine",
         "chemblId": "CHEMBL659",
         "pubchemCid": 9651,
-        "humanAcheMedianIc50Nm": 800.0,
-        "humanBcheMedianIc50Nm": 12650.0,
-        "selectivityFoldOverBche": 16,
-        "mechanismClass": "Reversible competitive + nAChR modulator",
-        "note": "Moderate AChE inhibition plus positive allosteric modulation of nicotinic receptors."
+        "humanAcheMedianIc50Nm": 1295.0,
+        "humanAcheIqrNm": [
+          600.0,
+          2600.0
+        ],
+        "humanAcheSampleCount": 86,
+        "humanBcheMedianIc50Nm": 15800.0,
+        "humanBcheIqrNm": [
+          8000.0,
+          21900.0
+        ],
+        "humanBcheSampleCount": 51,
+        "selectivityFoldOverBche": 12.200772,
+        "mechanismClass": "Reversible competitive inhibitor (debated nAChR PAM)",
+        "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human \u03b14\u03b22/\u03b17 nAChRs was not reproduced in Kowal et al. (2018)."
       },
       {
         "name": "Rivastigmine",
         "chemblId": "CHEMBL636",
         "pubchemCid": 77991,
-        "humanAcheMedianIc50Nm": 4150.0,
-        "humanBcheMedianIc50Nm": 37.0,
-        "selectivityFoldOverBche": 0.01,
-        "mechanismClass": "Pseudo-irreversible carbamate (dual AChE/BChE)",
-        "note": "Carbamoylates Ser203; dual BChE inhibition becomes relevant as cortical BChE rises in late AD."
+        "humanAcheMedianIc50Nm": 3030.0,
+        "humanAcheIqrNm": [
+          1535.0,
+          6372.5
+        ],
+        "humanAcheSampleCount": 58,
+        "humanBcheMedianIc50Nm": 301.0,
+        "humanBcheIqrNm": [
+          121.47,
+          1320.0
+        ],
+        "humanBcheSampleCount": 52,
+        "selectivityFoldOverBche": 0.09934,
+        "isCovalentTimeDependent": true,
+        "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3\u00d710\u00b3 M\u207b\u00b9min\u207b\u00b9 hAChE; ~9\u00d710\u2074 M\u207b\u00b9min\u207b\u00b9 hBChE; decarbamoylation t\u00bd ~8\u201310 h, Bar-On et al. 2002).",
+        "mechanismClass": "Pseudo-irreversible carbamate (time-dependent)",
+        "note": "Carbamoylates Ser203; dual BChE inhibition has not shown consistent clinical superiority over donepezil in head-to-head RCTs."
       }
     ],
     "inhibitorClasses": [
@@ -56,31 +86,49 @@
       {
         "name": "Carbamate (pseudo-irreversible)",
         "example": "Rivastigmine",
-        "mechanism": "Transiently carbamoylates Ser203.OG (hours to regenerate)."
+        "mechanism": "Transiently carbamoylates Ser203.OG (hours to decarbamoylate); IC50 depends on pre-incubation time."
       },
       {
-        "name": "Organophosphates & microbial toxins",
-        "example": "Sarin, anatoxin-a(s)",
-        "mechanism": "Irreversibly phosphorylate Ser203.OG and can undergo 'aging' (dealkylation)."
+        "name": "Organophosphates (nerve agents & cyanobacterial toxins)",
+        "example": "Sarin, guanitoxin [anatoxin-a(s)]",
+        "mechanism": "Irreversibly phosphylate Ser203.OG: sarin phosphonylates and can 'age' (dealkylate); guanitoxin forms an oxime-refractory cyclic phosphate adduct."
       }
     ]
   },
   "bioactivity": {
+    "chemblVersion": "ChEMBL_37",
     "targetChemblId": "CHEMBL220",
     "targetOrganism": "Homo sapiens",
     "targetName": "Human Acetylcholinesterase",
     "bcheTargetChemblId": "CHEMBL1914",
-    "humanAcheMedianIc50Nm": 16.0,
-    "humanAcheIc50RangeNm": [
-      2.33,
+    "humanAcheMedianIc50Nm": 18.0,
+    "humanAcheIqrNm": [
+      10.0,
       40.0
     ],
+    "humanAcheIc50RangeNm": [
+      2.0,
+      198000.0
+    ],
     "humanAcheKiNm": 20.5,
-    "humanBcheMedianIc50Nm": 8200.0,
-    "selectivityFoldOverBche": 512,
-    "sampleCountAche": 11,
-    "sampleCountBche": 3,
-    "bcheSelectivityBasis": "Phe295 and Phe297 restrict AChE's acyl pocket; human BChE substitutes smaller Leu286 and Val288.",
+    "humanAcheKiCount": 7,
+    "humanBcheMedianIc50Nm": 4800.0,
+    "humanBcheIqrNm": [
+      3072.5,
+      7440.0
+    ],
+    "humanBcheIc50RangeNm": [
+      14.0,
+      15240.0
+    ],
+    "selectivityFoldOverBche": 266.666667,
+    "sampleCountAche": 165,
+    "rawCountAche": 165,
+    "sampleCountBche": 94,
+    "rawCountBche": 94,
+    "dedupNote": "Full paginated ChEMBL_37 query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by (document, assay, type, value). Note pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
+    "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE (~200 \u00c5\u00b3 wider gorge) is primarily driven by loss of aromatic PAS & mid-gorge anchors in BChE: Trp286\u2192Ala277 (eliminates indanone \u03c0\u2013\u03c0 stack), Tyr337\u2192Ala328 (eliminates N14+ cation\u2013\u03c0 & HOH931 bridge), Tyr124\u2192Gln119, and Tyr72\u2192Asn68. Acyl-pocket substitutions (Phe295/297\u2192Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
+    "covalentCaveat": "Rivastigmine is a time-dependent covalent carbamate; apparent IC50 values vary dramatically with pre-incubation time and cannot be directly equated to reversible equilibrium binding constants (use kinact/Ki).",
     "assays": [
       {
         "type": "IC50",
@@ -105,12 +153,19 @@
         "valueNm": 16.0,
         "pchembl": "7.80",
         "description": "Inhibitory concentration against acetylcholinesterase (AChE) from human erythrocytes"
+      },
+      {
+        "type": "IC50",
+        "valueNm": 8.0,
+        "pchembl": "8.10",
+        "description": "Inhibition against Acetylcholinesterase (AChE)"
       }
     ]
   },
   "genomics": {
     "symbol": "ACHE",
     "ensemblGeneId": "ENSG00000087085",
+    "ensemblVersion": "release 116",
     "description": "acetylcholinesterase (Yt blood group) [Source:HGNC Symbol;Acc:HGNC:108]",
     "assembly": "GRCh38",
     "locus": "chr7:100889993-100897022",
@@ -119,27 +174,29 @@
     "proteinId": "ENSP00000241069",
     "proteinLengthAa": 614,
     "exonCount": 5,
+    "exonCountNote": "5 exons belongs specifically to MANE Select transcript ENST00000241069.11 (614-aa AChE-T); the full ACHE gene spans 6 classical exons (including alternative exon 5 for 617-aa AChE-H).",
     "uniprotId": "P22303",
     "numberingNote": "UniProt P22303 counts the 31-aa signal peptide: PDB 4EY7 Ser203 = P22303 Ser234 (Torpedo Ser200).",
     "isoforms": [
       {
         "name": "AChE-T (tailed)",
         "location": "Brain synapses & skeletal muscle NMJ",
-        "role": "Forms tetramers anchored by PRiMA (CNS) or ColQ (muscle)."
+        "role": "Forms tetramers (G4) anchored by PRiMA in CNS, or asymmetric A4/A8/A12 complexes anchored by ColQ triple helices at muscle NMJs."
       },
       {
         "name": "AChE-H (hydrophobic)",
         "location": "Red blood cell membranes",
-        "role": "GPI-anchored dimer carrying the Yt (Cartwright) blood group antigen."
+        "role": "GPI-anchored dimer carrying the Yt (Cartwright) blood group antigen (617 aa via alternative exon 5)."
       },
       {
         "name": "AChE-R (readthrough)",
-        "location": "Soluble monomer (stress-induced)",
-        "role": "Upregulated under acute stress or cholinergic inhibitor exposure."
+        "location": "Minor soluble variant (rodent stress models)",
+        "role": "Low-abundance intron-4 readthrough transcript; human canonical protein-coding status is unconfirmed (functional biology derives largely from rodent stress models)."
       }
     ],
     "gtexDataset": "gtex_v10",
     "gtexGencodeId": "ENSG00000087085.16",
+    "gtexCaveat": "Bulk RNA caveat: GTEx does NOT sample basal forebrain cholinergic nuclei (e.g., nucleus basalis of Meynert lost in AD) or bone marrow erythroid precursors (explaining absent Whole Blood RBC AChE-H). High cerebellum TPM reflects dense granule-neuron packing; Brain_Cerebellum and Brain_Cerebellar_Hemisphere are duplicate sampling protocols of UBERON:0002037. GTEx aggregates all isoforms and misses PRiMA/ColQ synaptic protein anchoring. Note GENCODE release coordinates may differ slightly between GTEx v10 (v39) and current Ensembl.",
     "topTissues": [
       {
         "id": "Brain_Hypothalamus",
@@ -151,13 +208,15 @@
         "id": "Brain_Cerebellum",
         "name": "Brain Cerebellum",
         "medianTpm": 72.43,
-        "uberon": "UBERON:0002037"
+        "uberon": "UBERON:0002037",
+        "note": "PAXgene-preserved replicate of UBERON:0002037"
       },
       {
         "id": "Brain_Cerebellar_Hemisphere",
         "name": "Brain Cerebellar Hemisphere",
         "medianTpm": 64.83,
-        "uberon": "UBERON:0002037"
+        "uberon": "UBERON:0002037",
+        "note": "Fresh-frozen replicate of UBERON:0002037"
       },
       {
         "id": "Brain_Nucleus_accumbens_basal_ganglia",
@@ -170,32 +229,49 @@
         "name": "Muscle Skeletal",
         "medianTpm": 23.56,
         "uberon": "UBERON:0011907"
+      },
+      {
+        "id": "Brain_Caudate_basal_ganglia",
+        "name": "Brain Caudate basal ganglia",
+        "medianTpm": 21.74,
+        "uberon": "UBERON:0001873"
       }
     ]
   },
   "attributions": [
     {
       "name": "RCSB PDB (4EY7)",
-      "url": "https://www.rcsb.org/structure/4EY7"
+      "license": "CC0 1.0 Public Domain Dedication",
+      "url": "https://www.rcsb.org/pages/usage-policy"
     },
     {
-      "name": "PubChem (CID 3152)",
+      "name": "PubChem (CID 3152 / 1150567)",
+      "license": "Public Domain / NCBI Guidelines",
       "url": "https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines"
     },
     {
-      "name": "ChEMBL (CHEMBL502 / CHEMBL220 / CHEMBL1914)",
+      "name": "ChEMBL (ChEMBL_37)",
+      "license": "CC BY-SA 3.0 ShareAlike",
       "url": "https://chembl.gitbook.io/chembl-interface-documentation/about"
     },
     {
-      "name": "Ensembl (GRCh38)",
-      "url": "https://useast.ensembl.org/index.html"
+      "name": "UniProt (P22303)",
+      "license": "CC BY 4.0",
+      "url": "https://www.uniprot.org/help/license"
+    },
+    {
+      "name": "Ensembl (release 116)",
+      "license": "Open Access / Legal Notice",
+      "url": "https://www.ensembl.org/info/about/legal/index.html"
     },
     {
       "name": "GTEx Portal (v10)",
+      "license": "GTEx Open Access License",
       "url": "https://gtexportal.org/home/license"
     },
     {
-      "name": "PubMed / NCBI",
+      "name": "PubMed / NCBI E-utilities",
+      "license": "Metadata Only (No Copyrighted Abstracts)",
       "url": "https://pubmed.ncbi.nlm.nih.gov/disclaimer/"
     }
   ]

@@ -163,7 +163,7 @@ export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendl
     friendlyTitle: 'The Front Door',
     friendlyTagline: 'Aromatic landing pad at the mouth',
     narration:
-      'Right at the entrance sits tryptophan 286. Donepezil stacks flat against it at about three point five six angstroms between ring planes. Scientists also studied this rim for possible links to amyloid plaques, though clinical trials have not shown disease modification.',
+      'Right at the entrance sits tryptophan 286. Donepezil stacks flat against its benzene sub-ring at about three point five two angstroms between ring planes. Scientists also studied this rim for possible links to amyloid plaques, though clinical trials have not shown disease modification.',
   },
   aromatic_gorge: {
     friendlyTitle: 'The Narrow Squeeze',
@@ -185,21 +185,21 @@ export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendl
   },
   cas_choline_site: {
     friendlyTitle: 'The Canyon Floor',
-    friendlyTagline: 'Deep anchor blocking brain signals',
+    friendlyTagline: 'Deep anchor that stops ACh breakdown',
     narration:
-      'Down at the floor of the gorge, donepezil’s benzyl ring packs face-to-face against tryptophan 86, keeping incoming acetylcholine from slipping past to the active site.',
+      'Down at the floor of the gorge, donepezil’s benzyl ring packs face-to-face against tryptophan 86, keeping acetylcholine from entering the catalytic site so signaling lasts longer.',
   },
   catalytic_triad: {
     friendlyTitle: 'The Catalytic Trio',
-    friendlyTagline: 'Where signals normally get cleaved',
+    friendlyTagline: 'Where acetylcholine normally gets cleaved',
     narration:
-      'At the base sit serine 203, histidine 447, and glutamate 334. Normally this relay breaks down over ten thousand acetylcholine molecules a second. In this inhibited crystal, serine 203 is actually flipped away toward alanine 204.',
+      'At the base sit serine 203, histidine 447, and glutamate 334. Normally each active site breaks down several thousand (~5,000–7,000) acetylcholine molecules a second—near the diffusion limit. In this inhibited crystal, serine 203 is rotated slightly away toward alanine 204.',
   },
   back_door: {
     friendlyTitle: 'The Secret Back Door',
-    friendlyTagline: 'Simulations hint at a side exit',
+    friendlyTagline: 'Proposed side exit (debated in mammalian AChE)',
     narration:
-      'Computer simulations found a brief side-door opening right behind tryptophan 86, tyrosine 133, and tyrosine 449. It may let leftover breakdown products slip out without colliding with new molecules entering the front.',
+      'Classic simulations in Torpedo ray AChE spotted a brief side-door opening near Trp84 (human Trp86). Later mutagenesis questioned whether it is required for fast turnover, though snake-venom AChE crystals later captured open and closed states.',
   },
 };
 
@@ -214,7 +214,7 @@ Style & rules:
 - Translate units when helpful (20 Å = 2 nm, ~50,000× thinner than a human hair).
 - Be clinically accurate: donepezil provides modest SYMPTOMATIC relief in Alzheimer's disease; it does NOT cure or halt underlying amyloid/tau neurodegeneration.
 - When moving the 3D camera helps illustrate your answer, CALL focus_region, highlight_residues, or set_visual_layers.
-- Call search_literature or get_science_data to ground facts. If search_literature returns empty papers, say the topic is outside the local 10-paper bundle rather than fabricating citations.
+- Call search_literature or get_science_data to ground facts. If search_literature returns empty papers, say the topic is outside the local 12-paper bundle rather than fabricating citations.
 - Write 2–4 natural, spoken-friendly sentences. Do NOT put bracketed [PMID:...] tags inside your main prose.`;
   }
 
@@ -254,29 +254,95 @@ function coerceParamValue(raw: string): unknown {
 }
 
 /**
- * Parse Python-style function calls emitted by LFM2.5 inside <|tool_call_start|>[...]<|tool_call_end|>,
- * e.g. focus_region(region_id="catalytic_triad").
+ * Quote-aware scanner for Python-style function calls emitted by LFM2.5 inside
+ * <|tool_call_start|>[...]<|tool_call_end|>, e.g. search_literature(query="(R)-donepezil").
  */
 function parseLfm2CallList(raw: string): ParsedToolCall[] {
   const out: ParsedToolCall[] = [];
-  const callRx = /([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)/g;
-  let m: RegExpExecArray | null;
-  while ((m = callRx.exec(raw)) !== null) {
-    const fnName = m[1];
-    const argStr = m[2].trim();
+  let i = 0;
+  while (i < raw.length) {
+    // Match function identifier
+    const identMatch = /[a-zA-Z_][a-zA-Z0-9_]*/.exec(raw.slice(i));
+    if (!identMatch) break;
+    const fnName = identMatch[0];
+    let p = i + identMatch.index + fnName.length;
+    while (p < raw.length && /\s/.test(raw[p])) p++;
+    if (raw[p] !== '(') {
+      i = p;
+      continue;
+    }
+    // Scan balanced parens respecting quotes
+    let depth = 1;
+    let quote: string | null = null;
+    const argStart = p + 1;
+    p++;
+    while (p < raw.length && depth > 0) {
+      const ch = raw[p];
+      if (quote) {
+        if (ch === '\\' && p + 1 < raw.length) {
+          p += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+      } else {
+        if (ch === '"' || ch === "'") quote = ch;
+        else if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+      }
+      p++;
+    }
+    const argStr = raw.slice(argStart, depth === 0 ? p - 1 : p).trim();
     const args: Record<string, unknown> = {};
     if (argStr) {
-      const kvRx = /([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(\[[^\]]*\]|"[^"]*"|'[^']*'|[^,\s]+)/g;
-      let kv: RegExpExecArray | null;
-      while ((kv = kvRx.exec(argStr)) !== null) {
-        let val = kv[2].trim();
+      // Split top-level commas respecting quotes and brackets
+      const parts: string[] = [];
+      let cur = '';
+      let bDepth = 0;
+      let q: string | null = null;
+      for (let k = 0; k < argStr.length; k++) {
+        const ch = argStr[k];
+        if (q) {
+          cur += ch;
+          if (ch === '\\' && k + 1 < argStr.length) {
+            cur += argStr[++k];
+            continue;
+          }
+          if (ch === q) q = null;
+        } else {
+          if (ch === '"' || ch === "'") {
+            q = ch;
+            cur += ch;
+          } else if (ch === '[' || ch === '{') {
+            bDepth++;
+            cur += ch;
+          } else if (ch === ']' || ch === '}') {
+            bDepth = Math.max(0, bDepth - 1);
+            cur += ch;
+          } else if (ch === ',' && bDepth === 0) {
+            if (cur.trim()) parts.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+      }
+      if (cur.trim()) parts.push(cur.trim());
+
+      for (const part of parts) {
+        const eqIdx = part.indexOf('=');
+        if (eqIdx === -1) continue;
+        const key = part.slice(0, eqIdx).trim();
+        let val = part.slice(eqIdx + 1).trim();
         if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
           val = val.slice(1, -1);
         }
-        args[kv[1]] = coerceParamValue(val);
+        if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key)) {
+          args[key] = coerceParamValue(val);
+        }
       }
     }
     out.push({ name: fnName, arguments: args });
+    i = p;
   }
   return out;
 }
@@ -395,11 +461,23 @@ export function extractPmids(text: string): string[] {
   return Array.from(found);
 }
 
-const STOP_WORDS = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'what', 'how', 'why', 'are', 'you', 'about', 'can', 'does', 'into', 'your', 'our', 'tell', 'show', 'explain']);
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'what', 'how', 'why', 'are', 'you',
+  'about', 'can', 'does', 'into', 'your', 'our', 'tell', 'show', 'explain', 'did', 'was',
+  'were', 'has', 'have', 'had', 'not', 'but', 'all', 'any', 'can', 'his', 'her', 'its',
+  'their', 'there', 'they', 'them', 'who', 'whom', 'when', 'where', 'which', 'will', 'would',
+  'could', 'should', 'best', 'good', 'work', 'works', 'working', 'role', 'high', 'low',
+  'study', 'studies', 'paper', 'papers', 'publish', 'published', 'models', 'model',
+  'disease', 'diseases', 'treatment', 'treatments', 'brain', 'human', 'drug', 'drugs',
+  'cell', 'cells', 'protein', 'proteins', 'effect', 'effects', 'activity', 'using', 'based',
+  'shows', 'used', 'form', 'forms', 'type', 'types', 'like', 'very', 'more', 'most', 'some',
+  'also', 'only', 'just', 'over', 'under', 'between', 'through', 'during', 'after', 'before',
+  'sat', 'mat', 'water', 'boil', 'altitude', 'inhibit', 'inhibits', 'quantum', 'computing',
+]);
 
 /**
- * Word-boundary keyword + region search over the verified PubMed bundle.
- * Returns [] when there are zero relevant matches (never hallucinates irrelevant citations).
+ * Strict word-boundary + exact-residue keyword & region search over the verified PubMed bundle.
+ * Returns [] when there are no strong matches (prevents false-positive irrelevant citations).
  */
 export function searchLiterature(
   papers: LiteraturePaper[],
@@ -409,32 +487,44 @@ export function searchLiterature(
 ): LiteraturePaper[] {
   const tokens = query
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^a-z0-9\s-]/g, ' ')
     .split(/\s+/)
+    .map((t) => t.replace(/^-+|-+$/g, ''))
     .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 
   const scored = papers.map((p) => {
-    let score = 0;
+    let keywordScore = 0;
     const titleLower = p.title.toLowerCase();
     const takeawayLower = p.keyTakeaway.toLowerCase();
-    const absLower = p.abstract.toLowerCase();
+    const summaryLower = (p.summary || '').toLowerCase();
+    const keywordsLower = (p.keywords || []).join(' ').toLowerCase();
 
     for (const tok of tokens) {
       const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const rx = new RegExp(`\\b${escaped}`, 'i');
-      if (rx.test(titleLower)) score += 4;
-      if (rx.test(takeawayLower)) score += 3;
-      if (p.linkedResidues.some((r) => r.toLowerCase().includes(tok))) score += 4;
-      if (rx.test(absLower)) score += 1.5;
+      const plural = tok.length >= 5 && !tok.endsWith('s') ? 's?' : '';
+      const rx = new RegExp(`\\b${escaped}${plural}\\b`, 'i');
+      if (rx.test(titleLower)) keywordScore += 4;
+      if (rx.test(takeawayLower)) keywordScore += 3;
+      if (keywordsLower && rx.test(keywordsLower)) keywordScore += 3;
+      if (p.linkedResidues.some((r) => r.toLowerCase() === tok)) keywordScore += 5;
+      if (summaryLower && rx.test(summaryLower)) keywordScore += 2;
     }
+
+    // Only apply regionId boost when query is empty OR keyword matching already succeeded.
+    let score = keywordScore;
     if (regionId && p.linkedRegions.includes(regionId)) {
-      score += 5;
+      if (tokens.length === 0 || keywordScore > 0) {
+        score += 5;
+      }
     }
-    return { paper: p, score };
+    return { paper: p, score, keywordScore };
   });
 
   scored.sort((a, b) => b.score - a.score);
-  return scored.filter((s) => s.score > 0).slice(0, limit).map((s) => s.paper);
+  return scored
+    .filter((s) => (tokens.length === 0 ? s.score > 0 : s.keywordScore >= 3))
+    .slice(0, limit)
+    .map((s) => s.paper);
 }
 
 export function buildScienceSlice(
@@ -450,9 +540,15 @@ export function buildScienceSlice(
         clinical_form: telemetry.drug.clinicalForm,
         symptomatic_only: telemetry.drug.symptomaticDisclaimer,
         pka: telemetry.drug.pKa,
+        logd_74_approx: telemetry.drug.logD74Approx,
+        hbd_neutral: telemetry.drug.hbd,
+        hbd_ph74: telemetry.drug.hbdPh74,
         protonation_ph74: telemetry.drug.protonationAtPh74,
-        lipinski_ro5_pass: telemetry.drug.lipinskiRo5Pass,
+        lipinski_ro5_pass_oral: telemetry.drug.lipinskiRo5Pass,
+        cns_mpo_note: telemetry.drug.cnsMpoNote,
         bbb_note: telemetry.drug.bbbNote,
+        pk_note: telemetry.drug.pkNote,
+        covalent_caveat: telemetry.bioactivity.covalentCaveat,
         peripheral_side_effects: telemetry.drug.peripheralSideEffects,
         pubchem_cid: telemetry.drug.pubchemCid,
         chembl_id: telemetry.drug.chemblId,
@@ -499,6 +595,7 @@ export function buildScienceSlice(
         dataset: telemetry.genomics.gtexDataset,
         gencode_id: telemetry.genomics.gtexGencodeId,
         unit: 'TPM',
+        caveat: telemetry.genomics.gtexCaveat,
         top_tissues: telemetry.genomics.topTissues,
       };
     default:

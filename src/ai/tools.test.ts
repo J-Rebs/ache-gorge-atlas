@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import {
   extractPmids,
@@ -6,7 +8,18 @@ import {
   sanitizeStreamingText,
   searchLiterature,
 } from './tools.ts';
-import type { LiteraturePaper } from '../types.ts';
+import type { LiteraturePaper, ProvenanceManifest, ScienceTelemetryData } from '../types.ts';
+
+const dataDir = resolve(import.meta.dirname, '../../public/data');
+const realLiterature: LiteraturePaper[] = JSON.parse(
+  readFileSync(resolve(dataDir, 'literature.json'), 'utf-8'),
+);
+const realTelemetry: ScienceTelemetryData = JSON.parse(
+  readFileSync(resolve(dataDir, 'science_telemetry.json'), 'utf-8'),
+);
+const realProvenance: ProvenanceManifest = JSON.parse(
+  readFileSync(resolve(dataDir, 'provenance.json'), 'utf-8'),
+);
 
 test('parseLfm3Output extracts LFM3 XML tool call with string and array params', () => {
   const raw = `<think>I should zoom to the catalytic triad.</think>Let me show you the triad.
@@ -28,13 +41,14 @@ catalytic_triad
   });
 });
 
-test('parseLfm3Output supports LFM2.5 tool_call_start format', () => {
-  const raw = `Moving now.<|tool_call_start|>[focus_region(region_id="back_door"), set_visual_layers(show_ligand=false)]<|tool_call_end|>`;
+test('parseLfm3Output supports LFM2.5 tool_call_start format including parens inside strings', () => {
+  const raw = `Moving now.<|tool_call_start|>[focus_region(region_id="back_door"), search_literature(query="(R)-donepezil"), set_visual_layers(show_ligand=false)]<|tool_call_end|>`;
   const parsed = parseLfm3Output(raw);
   assert.equal(parsed.content, 'Moving now.');
-  assert.equal(parsed.toolCalls.length, 2);
+  assert.equal(parsed.toolCalls.length, 3);
   assert.deepEqual(parsed.toolCalls[0], { name: 'focus_region', arguments: { region_id: 'back_door' } });
-  assert.deepEqual(parsed.toolCalls[1], { name: 'set_visual_layers', arguments: { show_ligand: false } });
+  assert.deepEqual(parsed.toolCalls[1], { name: 'search_literature', arguments: { query: '(R)-donepezil' } });
+  assert.deepEqual(parsed.toolCalls[2], { name: 'set_visual_layers', arguments: { show_ligand: false } });
 });
 
 test('parseLfm3Output coerces booleans, numbers, and JSON arrays', () => {
@@ -90,42 +104,33 @@ test('extractPmids pulls unique PMIDs from prose', () => {
   );
 });
 
-test('searchLiterature ranks matching region highest and returns empty on out-of-domain queries', () => {
-  const sample: LiteraturePaper[] = [
-    {
-      id: 'p1',
-      pmid: '11111111',
-      doi: null,
-      title: 'Catalytic triad mechanics',
-      authors: 'A',
-      journal: 'JACS',
-      year: '2002',
-      url: 'https://pubmed.ncbi.nlm.nih.gov/11111111/',
-      abstract: 'Ser203 and His447 relay protons.',
-      keyTakeaway: 'Triad acylation barrier.',
-      linkedRegions: ['catalytic_triad'],
-      linkedResidues: ['SER203', 'HIS447'],
-    },
-    {
-      id: 'p2',
-      pmid: '22222222',
-      doi: null,
-      title: 'Donepezil crystal water network',
-      authors: 'B',
-      journal: 'J Med Chem',
-      year: '2012',
-      url: 'https://pubmed.ncbi.nlm.nih.gov/22222222/',
-      abstract: 'Ordered water bridges N14 to Tyr337.',
-      keyTakeaway: 'HOH931 stabilizes piperidine.',
-      linkedRegions: ['water_bridges'],
-      linkedResidues: ['TYR337', 'TYR341'],
-    },
+test('searchLiterature rejects adversarial out-of-domain queries on the REAL 12-paper bundle', () => {
+  const badQueries: Array<[string, string | undefined]> = [
+    ['My cat sat on the mat', undefined],
+    ['What did Einstein publish in his 1905 paper?', undefined],
+    ['quantum blockchain lasagna', 'overview'],
+    ['What is quantum computing?', undefined],
+    ['How does aspirin work for heart disease?', undefined],
+    ['How does ibuprofen inhibit COX-2?', undefined],
   ];
+  for (const [q, region] of badQueries) {
+    const hits = searchLiterature(realLiterature, q, region, 3);
+    assert.deepEqual(hits, [], `Expected [] for out-of-domain query "${q}" (region=${region}), got ${hits.map((h) => h.pmid)}`);
+  }
+});
 
-  const hits = searchLiterature(sample, 'water HOH931', 'water_bridges', 1);
-  assert.equal(hits.length, 1);
-  assert.equal(hits[0].pmid, '22222222');
+test('searchLiterature returns exact verified papers for real AChE queries', () => {
+  assert.ok(searchLiterature(realLiterature, 'room-temperature crystallography 6O4W', undefined, 3).some((p) => p.pmid === '31176713'));
+  assert.ok(searchLiterature(realLiterature, 'CALM-AD agitation aggression', undefined, 3).some((p) => p.pmid === '17914039'));
+  assert.ok(searchLiterature(realLiterature, 'back door Trp84', 'back_door', 3).some((p) => p.pmid === '8122110'));
+  assert.ok(searchLiterature(realLiterature, '4EY7 HOH931 water bridge', 'water_bridges', 2).some((p) => p.pmid === '23035744'));
+  assert.ok(searchLiterature(realLiterature, 'amyloid nucleation Inestrosa', 'pas_entrance', 2).some((p) => p.pmid === '8608006'));
+});
 
-  const outOfScope = searchLiterature(sample, 'quantum blockchain lasagna', undefined, 3);
-  assert.deepEqual(outOfScope, []);
+test('live static JSON schema integrity checks', () => {
+  assert.equal(typeof realTelemetry.drug.exactMass, 'number');
+  assert.equal(realTelemetry.drug.inChiKeyR, 'ADEBPBSSDYVVLD-HXUWFJFHSA-N');
+  assert.ok(realTelemetry.drug.isomericSmilesR.includes('[C@H]'));
+  assert.ok(realProvenance.builtUtc.length > 10);
+  assert.equal(realLiterature.length, 12);
 });

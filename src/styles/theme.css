@@ -686,6 +686,12 @@ html, body, #app {
   border: 1px solid color-mix(in srgb, var(--accent-warm) 35%, transparent); cursor: pointer; margin: 0 1px;
 }
 
+.pmid-unverified {
+  display: inline-block; font-family: var(--font-mono); font-size: 10px; padding: 0 5px;
+  border-radius: 4px; background: var(--surface-subtle); color: var(--text-muted);
+  border: 1px dashed var(--border-subtle); margin: 0 1px;
+}
+
 .think-details, .sources-details { margin-top: 6px; border-top: 1px dashed var(--border-subtle); padding-top: 5px; font-size: 11px; color: var(--text-secondary); }
 .think-details summary, .sources-details summary { font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; color: var(--primary); cursor: pointer; user-select: none; }
 .source-mini-list { display: flex; flex-direction: column; gap: 5px; margin-top: 5px; }

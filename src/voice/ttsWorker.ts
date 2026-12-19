@@ -3,8 +3,10 @@ import { env, pipeline } from '@huggingface/transformers';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
-if (env.backends?.onnx?.wasm) {
-  env.backends.onnx.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/';
+// Use @huggingface/transformers' version-matched object CDN default (keeps WASM cache intact).
+// Avoid SharedArrayBuffer errors on non-COOP/COEP hosts like GitHub Pages.
+if (env.backends?.onnx?.wasm && !self.crossOriginIsolated) {
+  env.backends.onnx.wasm.numThreads = 1;
 }
 
 const MODEL_ID = 'onnx-community/Supertonic-TTS-2-ONNX';

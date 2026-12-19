@@ -5,6 +5,7 @@ import type {
   ColorMode,
   InteractionType,
   LiteraturePaper,
+  ProvenanceManifest,
   ScienceTelemetryData,
   ThemeFamily,
   ThemeKey,
@@ -66,6 +67,17 @@ function fmtIc50(val: number | null): string {
   if (val === null || !Number.isFinite(val)) return '—';
   if (val >= 1000) return `${val.toLocaleString(undefined, { maximumFractionDigits: 0 })} nM`;
   return `${val.toLocaleString(undefined, { maximumFractionDigits: 1 })} nM`;
+}
+
+function fmtIqr(iqr: [number, number] | null | undefined): string {
+  if (!iqr) return '—';
+  return `${fmtIc50(iqr[0])}–${fmtIc50(iqr[1])}`;
+}
+
+function fmtSelectivity(ache: number | null, bche: number | null): string {
+  if (!ache || !bche || ache <= 0 || bche <= 0) return '—';
+  if (bche >= ache) return `${Math.round(bche / ache)}× AChE`;
+  return `${Math.round(ache / bche)}× BChE`;
 }
 
 async function fetchJson<T>(url: string): Promise<{ data: T; bytes: number }> {
@@ -138,7 +150,7 @@ function init(): void {
       <div class="glass-panel sources-status-box">
         <span class="material-symbols-outlined" style="font-size:28px;color:var(--primary);">science</span>
         <div style="font-family:var(--font-display);font-size:18px;font-weight:600;">Loading live data bundles…</div>
-        <div style="font-size:13px;color:var(--text-muted);">Reading <code class="inline-code">./data/ache_4ey7.json</code>, <code class="inline-code">science_telemetry.json</code>, and <code class="inline-code">literature.json</code>.</div>
+        <div style="font-size:13px;color:var(--text-muted);">Reading <code class="inline-code">./data/{ache_4ey7,science_telemetry,literature,provenance}.json</code>.</div>
       </div>
     </div>
   `;
@@ -148,15 +160,21 @@ function init(): void {
     fetchJson<AcheStructureData>('./data/ache_4ey7.json'),
     fetchJson<ScienceTelemetryData>('./data/science_telemetry.json'),
     fetchJson<LiteraturePaper[]>('./data/literature.json'),
+    fetchJson<ProvenanceManifest>('./data/provenance.json').catch(() => null),
   ])
-    .then(([structRes, telRes, litRes]) => {
+    .then(([structRes, telRes, litRes, provRes]) => {
       const structure = structRes.data;
       const telemetry = telRes.data;
       const literature = litRes.data;
-      const totalKb = Math.round((structRes.bytes + telRes.bytes + litRes.bytes) / 1024);
+      const provenance = provRes?.data ?? null;
+      const totalKb = Math.round((structRes.bytes + telRes.bytes + litRes.bytes + (provRes?.bytes ?? 0)) / 1024);
 
-      const { metadata, residues, disulfides, glycans, waters, interactions, regions, ligand } = structure;
+      const { metadata, residues, disulfides, glycans, interactions } = structure;
       const { drug, bioactivity, genomics, attributions } = telemetry;
+      const disulfidesA = disulfides.filter((d) => (d.parentChain ?? 'A') === 'A');
+      const disulfidesB = disulfides.filter((d) => d.parentChain === 'B');
+      const glycansA = glycans.filter((g) => g.parentChain === 'A');
+      const glycansB = glycans.filter((g) => g.parentChain === 'B');
 
       const maxTpm = Math.max(...genomics.topTissues.map((t) => t.medianTpm), 1);
       const triadExamples = residues
@@ -182,14 +200,14 @@ function init(): void {
           <section class="sources-hero glass-panel" id="overview">
             <span class="sources-eyebrow">
               <span class="material-symbols-outlined" style="font-size:15px;">biotech</span>
-              Experimental Prototype · Data-Driven Documentation
+              Experimental Prototype · Peer-Review-Hardened Documentation
             </span>
             <h1>How the AChE Gorge Atlas is built</h1>
             <p class="sources-lead">
-              This page documents every scientific database, curation rule, crystallographic calculation, 3D rendering method, and in-browser WebGPU model powering the <strong>AChE Gorge Atlas</strong>. All numbers, distances, IC50 values, and citations below are loaded live from the exact static JSON files that drive the 3D application—so nothing drifts out of sync.
+              Every crystallographic metric, database query, assumption, caveat, and AI limitation powering the <strong>AChE Gorge Atlas</strong> is documented transparently below and loaded live from the same static JSON bundles used by the 3D application.
             </p>
             <div class="callout warm">
-              <strong>Experimental &amp; Educational Scope:</strong> This project tests combining <strong>Google Antigravity's Science, Chemistry, Genomics, and Scientific Literature plugins</strong> (for verified build-time curation) with <strong>zero-backend WebGPU AI and neural voice models</strong> on a static GitHub Page. It is not medical advice or a clinical tool. ${escapeHtml(drug.symptomaticDisclaimer)}
+              <strong>Experimental &amp; Educational Scope:</strong> Built to test combining <strong>public scientific APIs / Antigravity Science plugins</strong> (reproducible build-time curation) with <strong>zero-backend WebGPU AI and neural voice models</strong> on a static GitHub Page. Not medical advice or a clinical tool. ${escapeHtml(drug.symptomaticDisclaimer)}
             </div>
             <div class="sources-stats-grid">
               <div class="sources-stat">
@@ -198,21 +216,22 @@ function init(): void {
               </div>
               <div class="sources-stat">
                 <span class="sources-stat-value">${metadata.backboneCount} + ${metadata.dimerBackboneCount} Cα</span>
-                <span class="sources-stat-label">Chain A monomer + Chain B dimer</span>
+                <span class="sources-stat-label">Chain A + Chain B dimer</span>
               </div>
               <div class="sources-stat">
                 <span class="sources-stat-value">${interactions.length} Contacts</span>
-                <span class="sources-stat-label">Computed directly from 4EY7 coords</span>
+                <span class="sources-stat-label">PCA plane + heavy-atom math</span>
               </div>
               <div class="sources-stat">
                 <span class="sources-stat-value">${literature.length} PMIDs</span>
-                <span class="sources-stat-label">Verified PubMed bibliography</span>
+                <span class="sources-stat-label">Species-tagged metadata &amp; summaries</span>
               </div>
               <div class="sources-stat">
                 <span class="sources-stat-value">~${totalKb} KB</span>
                 <span class="sources-stat-label">Total static JSON payload</span>
               </div>
             </div>
+            ${provenance ? `<div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">Bundle built: <strong>${escapeHtml(provenance.builtUtc)}</strong> · Raw fetched: ${escapeHtml(provenance.fetchedUtc ?? '—')} · ${escapeHtml(provenance.versions.chembl ?? 'ChEMBL')} · Ensembl ${escapeHtml(provenance.versions.ensembl ?? 'GRCh38')} · GTEx ${escapeHtml(provenance.versions.gtex ?? 'v10')}</div>` : ''}
           </section>
 
           <!-- PIPELINE -->
@@ -220,55 +239,40 @@ function init(): void {
             <div class="sources-section-head">
               <h2 class="sources-section-title">
                 <span class="material-symbols-outlined">account_tree</span>
-                System Architecture &amp; Data Pipeline
+                System Architecture &amp; Reproducible Pipeline
               </h2>
               <span class="sources-section-num">Section 02</span>
             </div>
             <p>
-              Instead of querying live scientific APIs from a visitor's browser—which triggers CORS errors, rate limits, slow loading, and potential API-key exposure—all scientific data is curated offline and compiled into three small, inspectable JSON bundles served directly from GitHub Pages.
+              To eliminate runtime CORS failures, API-key exposure, and unverified numbers, a standalone zero-key fetcher downloads primary public records, a deterministic compiler computes geometry and statistics, and the browser loads compact static JSON bundles from GitHub Pages.
             </p>
             <div class="pipeline-flow" role="region" aria-label="4-stage build and runtime pipeline">
               <div class="pipeline-stage">
-                <span class="pipeline-step-badge">Stage 1 · Build Time</span>
-                <div class="pipeline-stage-title">Antigravity Science Skills</div>
-                <div class="pipeline-stage-body">Fetch raw records from RCSB PDB, PubChem, ChEMBL, Ensembl, GTEx v10, and PubMed E-utilities into gitignored <code class="inline-code">scripts/raw/</code>.</div>
+                <span class="pipeline-step-badge">Stage 1 · Fetch</span>
+                <div class="pipeline-stage-title">fetch_raw_data.py</div>
+                <div class="pipeline-stage-body">Pulls RCSB PDB, PubChem (CID 3152 &amp; 1150567), <strong>full paginated</strong> ChEMBL, Ensembl, GTEx v10, and PubMed XML into <code class="inline-code">scripts/raw/</code> with SHA-256 manifest.</div>
               </div>
               <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined">arrow_forward</span></div>
               <div class="pipeline-stage">
                 <span class="pipeline-step-badge">Stage 2 · Compile</span>
-                <div class="pipeline-stage-title">Python Bundle Builder</div>
-                <div class="pipeline-stage-body"><code class="inline-code">scripts/build_science_bundle.py</code> recenters coordinates, checks π–π planes, and strictly filters human-only ChEMBL IC50 assays.</div>
+                <div class="pipeline-stage-title">build_science_bundle.py</div>
+                <div class="pipeline-stage-body">Runs 3×3 covariance PCA plane fits, asserts C8 (R) chirality, parses <code class="inline-code">LINK</code>/<code class="inline-code">REMARK 465</code>, and deduplicates strictly human ChEMBL rows.</div>
               </div>
               <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined">arrow_forward</span></div>
               <div class="pipeline-stage">
                 <span class="pipeline-step-badge">Stage 3 · Host</span>
                 <div class="pipeline-stage-title">Static JSON Bundles</div>
-                <div class="pipeline-stage-body">Emits <code class="inline-code">ache_4ey7.json</code>, <code class="inline-code">science_telemetry.json</code>, and <code class="inline-code">literature.json</code> (~${totalKb} KB total) for instant zero-wait load.</div>
+                <div class="pipeline-stage-body">Outputs <code class="inline-code">ache_4ey7.json</code>, <code class="inline-code">science_telemetry.json</code>, <code class="inline-code">literature.json</code>, and <code class="inline-code">provenance.json</code> (~${totalKb} KB total).</div>
               </div>
               <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined">arrow_forward</span></div>
               <div class="pipeline-stage">
                 <span class="pipeline-step-badge">Stage 4 · Browser</span>
                 <div class="pipeline-stage-title">3D + WebGPU Workers</div>
-                <div class="pipeline-stage-body">Three.js WebGL2 renders the gorge; isolated ES Workers run <code class="inline-code">LFM3-1.7B</code> (WebGPU) and <code class="inline-code">Supertonic-TTS-2</code> (WASM/WebGPU) locally.</div>
+                <div class="pipeline-stage-body">Three.js WebGL2 renders the gorge; isolated Workers run <code class="inline-code">LFM3-1.7B</code> (WebGPU) and <code class="inline-code">Supertonic-TTS-2</code> (WASM default).</div>
               </div>
             </div>
-            <div class="methods-grid">
-              <div class="methods-card">
-                <div class="methods-card-title">Static JSON Payloads</div>
-                <ul class="methods-list">
-                  <li><code class="inline-code">public/data/ache_4ey7.json</code> (${Math.round(structRes.bytes / 1024)} KB) — protein Cα traces, disulfides, glycans, ${residues.length} active-site residues, ${escapeHtml(ligand.enantiomer)} (${ligand.atoms.length} heavy atoms), ${waters.length} waters, ${interactions.length} contacts, and ${regions.length} camera stops.</li>
-                  <li><code class="inline-code">public/data/science_telemetry.json</code> (${(telRes.bytes / 1024).toFixed(1)} KB) — PubChem descriptors, strictly human ChEMBL IC50s &amp; comparators, Ensembl GRCh38 gene/isoform data, and GTEx v10 TPMs.</li>
-                  <li><code class="inline-code">public/data/literature.json</code> (${Math.round(litRes.bytes / 1024)} KB) — ${literature.length} PubMed papers with abstracts, plain-language takeaways, and linked residue/region IDs.</li>
-                </ul>
-              </div>
-              <div class="methods-card">
-                <div class="methods-card-title">Why Build-Time Curation?</div>
-                <ul class="methods-list">
-                  <li><strong>Zero runtime dependencies:</strong> No backend server, no API keys, and no external database latency during exploration.</li>
-                  <li><strong>Strict verification:</strong> Every PMID, IC50 value, and crystallographic contact is checked once at compile time before hitting <code class="inline-code">main</code>.</li>
-                  <li><strong>Grounded AI:</strong> The in-browser LLM cannot invent citations or numbers—its tools query only these verified JSON bundles.</li>
-                </ul>
-              </div>
+            <div class="callout">
+              <strong>AI Grounding Boundary (Honest Note):</strong> Tool calls return verified entries from these JSON bundles, and the UI flags or strips any unverified <code class="inline-code">[PMID:...]</code> emitted in prose. However, quantized 1.7B / 350M in-browser language models use unconstrained sampling and <strong>can still make factual mistakes in generated prose</strong>—always cross-check against the linked primary sources.
             </div>
           </section>
 
@@ -282,44 +286,42 @@ function init(): void {
               <span class="sources-section-num">Section 03</span>
             </div>
             <p>
-              The 3D scene is generated from the experimental X-ray crystal structure <strong><a class="ext-link" href="${escapeHtml(metadata.rcsbUrl)}" target="_blank" rel="noopener">RCSB PDB ${escapeHtml(metadata.pdbId)}</a></strong> (<em>${escapeHtml(metadata.title)}</em>, ${escapeHtml(metadata.method)}, <strong>${metadata.resolutionAngstrom.toFixed(2)} Å</strong>). Raw coordinates were downloaded from <code class="inline-code">files.rcsb.org/download/4EY7.pdb</code> and processed by <code class="inline-code">scripts/build_science_bundle.py</code>.
+              Generated from <strong><a class="ext-link" href="${escapeHtml(metadata.rcsbUrl)}" target="_blank" rel="noopener">RCSB PDB ${escapeHtml(metadata.pdbId)}</a></strong> (<em>${escapeHtml(metadata.title)}</em>, ${escapeHtml(metadata.method)}, <strong>${metadata.resolutionAngstrom.toFixed(2)} Å</strong>). ${escapeHtml(metadata.constructNote ?? '')} ${escapeHtml(metadata.dimerInterfaceNote ?? '')}
             </p>
             <div class="methods-grid">
               <div class="methods-card">
-                <div class="methods-card-title">Origin Recentering &amp; Layers</div>
+                <div class="methods-card-title">Origin, Loops &amp; Disordered Atoms</div>
                 <ul class="methods-list">
-                  <li>All atomic coordinates are shifted by the centroid of bound <code class="inline-code">${escapeHtml(metadata.ligandId)}</code> (<code class="inline-code">[${metadata.originOffset.map((n) => n.toFixed(2)).join(', ')}] Å</code>) so orbital camera rotation centers naturally on the inhibitor.</li>
-                  <li><strong>Chain ${escapeHtml(metadata.chain)} backbone:</strong> ${metadata.backboneCount} Cα coordinates colored by secondary structure (<code class="inline-code">H</code> helix, <code class="inline-code">E</code> sheet, <code class="inline-code">C</code> coil) parsed from PDB <code class="inline-code">HELIX</code> and <code class="inline-code">SHEET</code> records.</li>
-                  <li><strong>Chain B homodimer:</strong> ${metadata.dimerBackboneCount} Cα points included as a toggleable translucent physiological dimer layer.</li>
-                  <li><strong>PTMs &amp; Disulfides:</strong> ${disulfides.length} Chain A <code class="inline-code">SSBOND</code> bridges (${disulfides.map((d) => `${escapeHtml(d.resA)}–${escapeHtml(d.resB)} ${d.distance.toFixed(2)} Å`).join('; ')}) and ${glycans.length} N-glycan carbohydrate clusters (<code class="inline-code">NAG</code>/<code class="inline-code">FUC</code> across Chains B/C/D).</li>
+                  <li><strong>Origin recentering:</strong> All coordinates are shifted by the <code class="inline-code">E20</code> centroid (<code class="inline-code">[${metadata.originOffset.map((n) => n.toFixed(2)).join(', ')}] Å</code>). Geometry metrics are computed in full float precision prior to 3-decimal serialization.</li>
+                  <li><strong>AltLoc selection &amp; B-factors:</strong> Residues with alternate conformations (${metadata.altLocSelectedCount ?? 0} in Chain A) select the <strong>highest-occupancy</strong> conformer (tie-break: lowest B-factor). Chain A mean protein B-factor = <strong>${metadata.meanProteinBFactor?.toFixed(2) ?? '—'} Å²</strong>; individual water B-factors &amp; occupancies are preserved.</li>
+                  <li><strong>Missing loops (<code class="inline-code">REMARK 465</code>):</strong> Spline tubes break whenever <code class="inline-code">Δresi ≠ 1</code> or Cα–Cα &gt; 4.5 Å, rendering thin dashed gap connectors across disordered loops instead of fake solid bonds: ${metadata.missingLoops ? metadata.missingLoops.map((l) => `Chain ${l.chain} ${l.startResn}${l.startResi}–${l.endResn}${l.endResi}`).join(', ') : '—'}.</li>
                 </ul>
               </div>
               <div class="methods-card">
-                <div class="methods-card-title">Chemistry, Bonds &amp; Protonation</div>
+                <div class="methods-card-title">PTMs, Bonds &amp; Stereochemistry</div>
                 <ul class="methods-list">
-                  <li><strong>Bond inference:</strong> Heavy-atom bonds are detected using Euclidean distance cutoffs of <code class="inline-code">1.92 Å</code> (C/N/O) and <code class="inline-code">2.05 Å</code> (sulfur).</li>
-                  <li><strong>Typed bond orders:</strong> Unlike generic stick viewers, <code class="inline-code">AcheScene.ts</code> renders explicit bond orders: single (<code class="inline-code">1</code>), aromatic (<code class="inline-code">1.5</code> dashed/parallel rail), and double (<code class="inline-code">2</code> carbonyls/carboxylates/guanidiniums).</li>
-                  <li><strong>Stereochemistry &amp; pH 7.4 charge:</strong> ${escapeHtml(ligand.enantiomer)} carries an explicit chiral marker on <code class="inline-code">C8</code> (<code class="inline-code">R</code>) and protonation badge <code class="inline-code">N14⁺</code> on the piperidine nitrogen (<code class="inline-code">pKa ≈ ${drug.pKa}</code>, &gt;95% protonated at physiological pH 7.4).</li>
-                  <li><strong>Hydrogen atoms:</strong> Hydrogens are not resolved in ${metadata.resolutionAngstrom.toFixed(2)} Å X-ray data; polar contacts are reported as heavy-atom donor–acceptor distances.</li>
+                  <li><strong>Chain-separated PTMs:</strong> Disulfides (${disulfidesA.length} Chain A, ${disulfidesB.length} Chain B) and <strong>7 resolved monosaccharides across 3 N-glycosylation sites</strong> parsed from PDB <code class="inline-code">LINK</code> records (${glycansA.length} on Chain A Asn350; ${glycansB.length} on Chain B Asn265 &amp; Asn350) are gated to their parent chain so Chain B sugars only appear when the dimer layer is active.</li>
+                  <li><strong>Typed coplanar bonds:</strong> Covalent cutoffs <code class="inline-code">1.92 Å</code> (C/N/O) and <code class="inline-code">2.05 Å</code> (S). Explicit bond orders: <code class="inline-code">2</code> for carbonyls (<code class="inline-code">C=O</code>), <code class="inline-code">1.5</code> (3-segment dashed <strong>in-plane</strong> rail) for aromatic rings AND both resonance-delocalized carboxylate C–O bonds (<code class="inline-code">Asp</code>/<code class="inline-code">Glu</code>). Sequential peptide bonds (<code class="inline-code">${structure.interResidueBonds?.length ?? 0}</code>) link adjacent key residues.</li>
+                  <li><strong>Stereochemistry &amp; badges:</strong> Signed tetrahedral scalar triple product verifies <code class="inline-code">E20.C8</code> is genuinely <strong>(R)</strong> (${metadata.chiralityVerified ? 'verified' : 'unverified'}). Both <strong>C8 (R)</strong> and protonated <strong>N14⁺</strong> carry 3D badges.</li>
                 </ul>
               </div>
               <div class="methods-card">
-                <div class="methods-card-title">Three.js WebGL2 Rendering</div>
+                <div class="methods-card-title">Schematic Guide &amp; NCS Cross-Check</div>
                 <ul class="methods-list">
-                  <li><strong>Gorge tunnel:</strong> A translucent tube mesh lofted along <code class="inline-code">gorgeAxis</code> visualizes the ~20 Å aromatic canyon from the PAS rim to the CAS floor.</li>
-                  <li><strong>Ordered waters:</strong> ${waters.length} conserved structural waters (${waters.map((w) => escapeHtml(w.id)).join(', ')}) are rendered in distinct teal with water-bridge dashed lines.</li>
-                  <li><strong>Accessibility &amp; motion:</strong> Floating 3D labels are projected HTML <code class="inline-code">&lt;button&gt;</code> elements (keyboard focusable), CPK element colors can be toggled live, and camera transitions honor <code class="inline-code">prefers-reduced-motion</code>.</li>
+                  <li><strong>Schematic Gorge Guide:</strong> The translucent tunnel lofted along <code class="inline-code">gorgeAxis</code> is an <em>illustrative visual guide</em> along the active-site axis—not a CAVER/HOLE solvent-excluded molecular surface.</li>
+                  <li><strong>Hydrogens unresolved:</strong> At ${metadata.resolutionAngstrom.toFixed(2)} Å X-ray resolution, hydrogens are absent; polar contacts report heavy-atom distances with explicit angle caveats where relevant.</li>
+                  ${metadata.ncsCheck ? `<li><strong>Chain A vs. B NCS check:</strong> <code class="inline-code">Ser203.OG–His447.NE2</code> A=${metadata.ncsCheck.chainA_ser203_his447.toFixed(2)} Å vs B=${metadata.ncsCheck.chainB_ser203_his447.toFixed(2)} Å; <code class="inline-code">Phe295.N–O24</code> A=${metadata.ncsCheck.chainA_phe295_o24.toFixed(2)} Å vs B=${metadata.ncsCheck.chainB_phe295_o24.toFixed(2)} Å (confirming the flipped rotamer is not a single-chain artifact).</li>` : ''}
                 </ul>
               </div>
             </div>
 
             <div class="callout">
-              <strong>Important Sequence-Numbering Offset:</strong> ${escapeHtml(metadata.numberingNote)} Examples: ${escapeHtml(triadExamples)}. Both PDB and UniProt numbers are stored on every residue in <code class="inline-code">ache_4ey7.json</code>.
+              <strong>Sequence-Numbering Offset:</strong> ${escapeHtml(metadata.numberingNote)} Examples: ${escapeHtml(triadExamples)}.
             </div>
 
             <h3>All ${interactions.length} Computed Crystallographic Interactions (PDB ${escapeHtml(metadata.pdbId)})</h3>
             <p>
-              For π–π stacking interactions, we compute the best-fit ring plane normal using the Newell/covariance method and report <strong>both</strong> the centroid–centroid distance and the true perpendicular <strong>interplanar distance + tilt angle</strong>. Notice also the flipped <code class="inline-code">Ser203.OG</code> rotamer (<code class="inline-code">3.97 Å</code> from <code class="inline-code">His447.NE2</code>) captured in the inhibited crystal state, and <code class="inline-code">Phe338</code> correctly labeled as a <code class="inline-code">steric_wall</code> rather than a cation–π contact (<code class="inline-code">6.11 Å</code>).
+              Ring plane normals are computed via a true <strong>3×3 covariance matrix PCA eigensolver</strong> (symmetric Jacobi decomposition). In accordance with CSD/PLIP conventions, tryptophan π–π stacking evaluates the <strong>6-membered benzene sub-ring</strong> (reporting interplanar perpendicular distance, tilt angle, and lateral slip offset). Cation–π checks perpendicular height, lateral offset, and angle from the ring normal.
             </p>
             <div class="methods-table-wrap">
               <table class="methods-table">
@@ -329,7 +331,7 @@ function init(): void {
                     <th>From</th>
                     <th>To</th>
                     <th>Dist (Å)</th>
-                    <th>Plane / Tilt</th>
+                    <th>Plane / Tilt / Slip</th>
                     <th>Structural Note</th>
                   </tr>
                 </thead>
@@ -337,10 +339,12 @@ function init(): void {
                   ${interactions
                     .map((ix) => {
                       const badge = formatInteractionType(ix.type);
-                      const planeInfo =
-                        ix.planeDistance !== undefined
-                          ? `${ix.planeDistance.toFixed(2)} Å${ix.tiltDeg !== undefined ? ` / ${ix.tiltDeg.toFixed(1)}°` : ''}`
-                          : '—';
+                      const parts: string[] = [];
+                      if (ix.planeDistance !== undefined) parts.push(`${ix.planeDistance.toFixed(2)} Å`);
+                      if (ix.tiltDeg !== undefined) parts.push(`${ix.tiltDeg.toFixed(1)}°`);
+                      if (ix.angleDeg !== undefined) parts.push(`∠${ix.angleDeg.toFixed(1)}°`);
+                      if (ix.lateralOffset !== undefined) parts.push(`slip ${ix.lateralOffset.toFixed(2)} Å`);
+                      const planeInfo = parts.length > 0 ? parts.join(' / ') : '—';
                       return `
                         <tr>
                           <td><span class="tag-pill ${badge.cls}">${escapeHtml(badge.label)}</span></td>
@@ -368,24 +372,26 @@ function init(): void {
               <span class="sources-section-num">Section 04</span>
             </div>
 
-            <h3>PubChem Compound Record (<code class="inline-code">CID ${drug.pubchemCid}</code>)</h3>
+            <h3>PubChem Compound Records (Racemic <code class="inline-code">CID ${drug.pubchemCid}</code> &amp; (R)-Eutomer <code class="inline-code">CID ${drug.pubchemCidR ?? 1150567}</code>)</h3>
             <p>
-              Small-molecule identity, 2D physicochemical descriptors, and Lipinski Rule-of-5 properties come from <a class="ext-link" href="https://pubchem.ncbi.nlm.nih.gov/compound/${drug.pubchemCid}" target="_blank" rel="noopener">PubChem CID ${drug.pubchemCid}</a>. Clinical oral tablets are sold as the racemate (${escapeHtml(drug.clinicalForm)}), whereas <code class="inline-code">PDB 4EY7</code> co-crystallizes the more potent eutomer <strong>${escapeHtml(drug.enantiomer)}</strong>.
+              Physicochemical descriptors reflect the <strong>neutral free base</strong> from <a class="ext-link" href="https://pubchem.ncbi.nlm.nih.gov/compound/${drug.pubchemCid}" target="_blank" rel="noopener">PubChem CID ${drug.pubchemCid}</a>; the verified <strong>(R)-donepezil</strong> isomeric SMILES and InChIKey are fetched directly from <a class="ext-link" href="https://pubchem.ncbi.nlm.nih.gov/compound/${drug.pubchemCidR ?? 1150567}" target="_blank" rel="noopener">PubChem CID ${drug.pubchemCidR ?? 1150567}</a>.
             </p>
             <div class="kv-grid">
-              <div class="kv-item"><span class="kv-label">Formula</span><span class="kv-value">${escapeHtml(drug.formula)}</span></div>
+              <div class="kv-item"><span class="kv-label">Formula / Exact Mass</span><span class="kv-value">${escapeHtml(drug.formula)} · ${drug.exactMass.toFixed(4)} Da</span></div>
               <div class="kv-item"><span class="kv-label">Molecular Weight</span><span class="kv-value">${drug.molecularWeight.toFixed(2)} g/mol</span></div>
-              <div class="kv-item"><span class="kv-label">XLogP3 / TPSA</span><span class="kv-value">${drug.xLogP.toFixed(1)} / ${drug.tpsa.toFixed(1)} Å²</span></div>
-              <div class="kv-item"><span class="kv-label">HBD / HBA / RotB</span><span class="kv-value">${drug.hbd} / ${drug.hba} / ${drug.rotatableBonds}</span></div>
-              <div class="kv-item"><span class="kv-label">pKa (Piperidine N)</span><span class="kv-value">${drug.pKa.toFixed(1)} · ${drug.lipinskiRo5Pass ? 'Ro5 Pass' : 'Ro5 Fail'}</span></div>
-              <div class="kv-item"><span class="kv-label">Elimination t½</span><span class="kv-value">~${drug.halfLifeHours} h</span></div>
-              <div class="kv-item" style="grid-column: 1 / -1;"><span class="kv-label">Isomeric SMILES ((R)-enantiomer)</span><span class="kv-value">${escapeHtml(drug.isomericSmilesR)}</span></div>
-              <div class="kv-item" style="grid-column: 1 / -1;"><span class="kv-label">InChIKey</span><span class="kv-value">${escapeHtml(drug.inChiKey)}</span></div>
+              <div class="kv-item"><span class="kv-label">Neutral XLogP3 / TPSA</span><span class="kv-value">${drug.xLogP.toFixed(1)} / ${drug.tpsa.toFixed(1)} Å²</span></div>
+              <div class="kv-item"><span class="kv-label">Physiol. LogD₇.₄ / HBD</span><span class="kv-value">~${escapeHtml(drug.logD74Approx ?? '2.5–2.8')} · HBD ${drug.hbdPh74 ?? 1} (neutral ${drug.hbd})</span></div>
+              <div class="kv-item"><span class="kv-label">pKa (Piperidine N14)</span><span class="kv-value">${drug.pKa.toFixed(1)} (~${drug.protonationPercentPh7425C ?? 96.9}% BH⁺ at pH 7.4, 25 °C)</span></div>
+              <div class="kv-item"><span class="kv-label">Oral Ro5 / t½</span><span class="kv-value">${drug.lipinskiRo5Pass ? 'Pass (oral)' : 'Fail'} · ~${drug.halfLifeHours} h</span></div>
+              <div class="kv-item" style="grid-column: 1 / -1;"><span class="kv-label">Verified (R)-Donepezil Isomeric SMILES (CID ${drug.pubchemCidR ?? 1150567})</span><span class="kv-value">${escapeHtml(drug.isomericSmilesR)}</span></div>
+              <div class="kv-item"><span class="kv-label">(R)-Eutomer InChIKey (CID ${drug.pubchemCidR ?? 1150567})</span><span class="kv-value">${escapeHtml(drug.inChiKeyR ?? '—')}</span></div>
+              <div class="kv-item"><span class="kv-label">Racemic InChIKey (CID ${drug.pubchemCid})</span><span class="kv-value">${escapeHtml(drug.inChiKey)}</span></div>
             </div>
+            <p style="font-size:13px;"><strong>BBB, CNS MPO &amp; Clinical PK:</strong> ${escapeHtml(drug.cnsMpoNote ?? '')} ${escapeHtml(drug.bbbNote)} ${escapeHtml(drug.pkNote ?? '')}</p>
 
-            <h3>ChEMBL Bioactivity — Strict <code class="inline-code">Homo sapiens</code> Filtering</h3>
+            <h3>ChEMBL Bioactivity — Full Paginated, Strict <code class="inline-code">Homo sapiens</code> Filtering (${escapeHtml(bioactivity.chemblVersion ?? 'ChEMBL')})</h3>
             <p>
-              To prevent cross-species contamination (e.g., bovine erythrocyte or electric-eel AChE assays that can leak through naive keyword searches), <code class="inline-code">build_science_bundle.py</code> requires an <strong>exact target ID match AND</strong> <code class="inline-code">target_organism == "Homo sapiens"</code>: <code class="inline-code">${escapeHtml(bioactivity.targetChemblId)}</code> for human AChE (<code class="inline-code">n = ${bioactivity.sampleCountAche}</code>) and <code class="inline-code">${escapeHtml(bioactivity.bcheTargetChemblId)}</code> for human BChE (<code class="inline-code">n = ${bioactivity.sampleCountBche}</code>).
+              Every molecule × target pair is fetched via <strong>explicit API target filtering</strong> (<code class="inline-code">target_chembl_id=CHEMBL220</code> / <code class="inline-code">CHEMBL1914</code>) with <strong>full pagination</strong> (<code class="inline-code">limit=1000</code> following <code class="inline-code">page_meta.next</code>), strict <code class="inline-code">target_organism == "Homo sapiens"</code> matching, <code class="inline-code">standard_relation == "="</code>, <code class="inline-code">nM</code> units, and deduplication of exact <code class="inline-code">(document, assay, type, value)</code> entries.
             </p>
             <div class="methods-table-wrap">
               <table class="methods-table">
@@ -393,23 +399,31 @@ function init(): void {
                   <tr>
                     <th>Drug</th>
                     <th>ChEMBL ID</th>
-                    <th>Human AChE IC50</th>
-                    <th>Human BChE IC50</th>
-                    <th>AChE Selectivity</th>
+                    <th>Human AChE Median (n / IQR)</th>
+                    <th>Human BChE Median (n / IQR)</th>
+                    <th>Selectivity</th>
                     <th>Mechanism Class</th>
                   </tr>
                 </thead>
                 <tbody>
+                  <tr>
+                    <td><strong>Donepezil</strong></td>
+                    <td class="mono">${escapeHtml(drug.chemblId)}</td>
+                    <td class="mono">${fmtIc50(bioactivity.humanAcheMedianIc50Nm)} (n=${bioactivity.sampleCountAche})<br/><span style="color:var(--text-muted);font-size:10px;">IQR ${fmtIqr(bioactivity.humanAcheIqrNm)}</span></td>
+                    <td class="mono">${fmtIc50(bioactivity.humanBcheMedianIc50Nm)} (n=${bioactivity.sampleCountBche})<br/><span style="color:var(--text-muted);font-size:10px;">IQR ${fmtIqr(bioactivity.humanBcheIqrNm)}</span></td>
+                    <td class="mono">${fmtSelectivity(bioactivity.humanAcheMedianIc50Nm, bioactivity.humanBcheMedianIc50Nm)}</td>
+                    <td class="note-col">Reversible mixed-type dual-site (racemic ± in ChEMBL)</td>
+                  </tr>
                   ${drug.comparators
                     .map(
                       (c) => `
                         <tr>
-                          <td><strong>${escapeHtml(c.name)}</strong></td>
+                          <td><strong>${escapeHtml(c.name)}${c.isCovalentTimeDependent ? ' *' : ''}</strong></td>
                           <td class="mono">${escapeHtml(c.chemblId)}</td>
-                          <td class="mono">${fmtIc50(c.humanAcheMedianIc50Nm)}</td>
-                          <td class="mono">${fmtIc50(c.humanBcheMedianIc50Nm)}</td>
-                          <td class="mono">${c.selectivityFoldOverBche !== null ? (c.selectivityFoldOverBche >= 1 ? `${Math.round(c.selectivityFoldOverBche)}× AChE` : `${Math.round(1 / c.selectivityFoldOverBche)}× BChE`) : '—'}</td>
-                          <td class="note-col">${escapeHtml(c.mechanismClass)}</td>
+                          <td class="mono">${fmtIc50(c.humanAcheMedianIc50Nm)} (n=${c.humanAcheSampleCount})<br/><span style="color:var(--text-muted);font-size:10px;">IQR ${fmtIqr(c.humanAcheIqrNm)}</span></td>
+                          <td class="mono">${fmtIc50(c.humanBcheMedianIc50Nm)} (n=${c.humanBcheSampleCount})<br/><span style="color:var(--text-muted);font-size:10px;">IQR ${fmtIqr(c.humanBcheIqrNm)}</span></td>
+                          <td class="mono">${fmtSelectivity(c.humanAcheMedianIc50Nm, c.humanBcheMedianIc50Nm)}</td>
+                          <td class="note-col">${escapeHtml(c.mechanismClass)}${c.covalentKineticsNote ? `<br/><span style="font-size:11px;color:var(--accent-warm);">${escapeHtml(c.covalentKineticsNote)}</span>` : ''}</td>
                         </tr>
                       `,
                     )
@@ -417,21 +431,21 @@ function init(): void {
                 </tbody>
               </table>
             </div>
+            <div class="callout warm">
+              <strong>Statistical &amp; Mechanism Caveats:</strong> ${escapeHtml(bioactivity.covalentCaveat ?? '')} ${escapeHtml(bioactivity.dedupNote ?? '')}
+            </div>
             <div class="callout">
-              <strong>Structural Basis for Selectivity:</strong> ${escapeHtml(bioactivity.bcheSelectivityBasis)}
-              ${bioactivity.humanAcheIc50RangeNm ? ` For donepezil, strictly human ChEMBL IC50 values span ${fmtIc50(bioactivity.humanAcheIc50RangeNm[0])}–${fmtIc50(bioactivity.humanAcheIc50RangeNm[1])} (median ${fmtIc50(bioactivity.humanAcheMedianIc50Nm)}).` : ''}
+              <strong>Structural Basis for Donepezil Selectivity:</strong> ${escapeHtml(bioactivity.bcheSelectivityBasis)}
             </div>
 
-            <h3>Ensembl Genomics (<code class="inline-code">${escapeHtml(genomics.assembly)}</code>) &amp; Alternative Splicing</h3>
-            <p>
-              Gene locus, MANE Select canonical transcript, and exon structure are sourced from Ensembl (<code class="inline-code">${escapeHtml(genomics.ensemblGeneId)}</code>). Alternative 3′ splicing produces distinct C-terminal tails controlling where AChE anchors in tissues:
-            </p>
+            <h3>Ensembl Genomics (<code class="inline-code">${escapeHtml(genomics.assembly)}</code>, ${escapeHtml(genomics.ensemblVersion ?? '')}) &amp; Alternative Splicing</h3>
             <div class="kv-grid">
               <div class="kv-item"><span class="kv-label">Gene / Locus</span><span class="kv-value">${escapeHtml(genomics.symbol)} · ${escapeHtml(genomics.locus)}</span></div>
-              <div class="kv-item"><span class="kv-label">MANE Select</span><span class="kv-value">${escapeHtml(genomics.maneSelectTranscript)}</span></div>
+              <div class="kv-item"><span class="kv-label">MANE Select (AChE-T)</span><span class="kv-value">${escapeHtml(genomics.maneSelectTranscript)}</span></div>
               <div class="kv-item"><span class="kv-label">UniProt / Length</span><span class="kv-value">${escapeHtml(genomics.uniprotId)} · ${genomics.proteinLengthAa} aa</span></div>
-              <div class="kv-item"><span class="kv-label">Exons / Strand</span><span class="kv-value">${genomics.exonCount} exons · strand ${genomics.strand > 0 ? '+' : '−'}</span></div>
+              <div class="kv-item"><span class="kv-label">Exons / Strand</span><span class="kv-value">${genomics.exonCount} (MANE) · strand ${genomics.strand > 0 ? '+' : '−'}</span></div>
             </div>
+            <p style="font-size:13px;">${escapeHtml(genomics.exonCountNote ?? '')}</p>
             <div class="methods-grid">
               ${genomics.isoforms
                 .map(
@@ -447,9 +461,9 @@ function init(): void {
             </div>
 
             <h3>GTEx <code class="inline-code">${escapeHtml(genomics.gtexDataset)}</code> Baseline Tissue Expression</h3>
-            <p>
-              Median transcripts per million (TPM) across non-diseased human donor tissues (<code class="inline-code">${escapeHtml(genomics.gtexGencodeId)}</code>), mapped to UBERON anatomical ontology identifiers. Note that bulk RNA levels reflect transcript abundance and do not always equal active synaptic protein density.
-            </p>
+            <div class="callout warm">
+              <strong>Bulk RNA Interpretation Caveat:</strong> ${escapeHtml(genomics.gtexCaveat ?? '')}
+            </div>
             <div class="tpm-list">
               ${genomics.topTissues
                 .map((t) => {
@@ -458,7 +472,7 @@ function init(): void {
                     <div class="tpm-row">
                       <div class="tpm-name">
                         <span>${escapeHtml(t.name)}</span>
-                        <span class="tpm-uberon">${escapeHtml(t.uberon)}</span>
+                        <span class="tpm-uberon">${escapeHtml(t.uberon)}${t.note ? ` · ${escapeHtml(t.note)}` : ''}</span>
                       </div>
                       <div class="tpm-track" aria-hidden="true">
                         <div class="tpm-fill" style="width:${pct.toFixed(1)}%;"></div>
@@ -481,7 +495,7 @@ function init(): void {
               <span class="sources-section-num">Section 05</span>
             </div>
             <p>
-              No user question ever leaves the browser. Guided tours and quick Q&amp;A run instantly from curated data, and visitors on WebGPU-capable browsers can optionally download quantized local models cached in the browser via <code class="inline-code">@huggingface/transformers@^4.3.2</code>.
+              All inference runs client-side with zero API keys. Guided tours and quick Q&amp;A work immediately from curated data via Instant Guide; WebGPU-capable browsers can optionally download quantized ONNX models cached locally via <code class="inline-code">@huggingface/transformers@^4.3.2</code>.
             </p>
             <div class="methods-table-wrap">
               <table class="methods-table">
@@ -490,7 +504,7 @@ function init(): void {
                     <th>Component</th>
                     <th>Model ID</th>
                     <th>Runtime / Precision</th>
-                    <th>Size &amp; Details</th>
+                    <th>Details</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -498,45 +512,44 @@ function init(): void {
                     <td><strong>Primary Docent LLM</strong></td>
                     <td class="mono">onnx-community/LFM3-1.7B-ONNX</td>
                     <td class="mono">WebGPU · q4f16</td>
-                    <td class="note-col">~1.4 GB cached in browser. Tri-hybrid 24-layer architecture with native XML <code class="inline-code">&lt;tool_call&gt;</code> parsing. Runs inside <code class="inline-code">src/ai/lfmWorker.ts</code>.</td>
+                    <td class="note-col">~1.4 GB cached. Native XML <code class="inline-code">&lt;tool_call&gt;</code> parsing in <code class="inline-code">src/ai/lfmWorker.ts</code>. Up to 2 tool rounds + guaranteed final synthesis pass.</td>
                   </tr>
                   <tr>
                     <td><strong>Compact LLM Fallback</strong></td>
                     <td class="mono">onnx-community/LFM2.5-350M-ONNX</td>
                     <td class="mono">WebGPU · q4f16</td>
-                    <td class="note-col">~0.35 GB for constrained laptops. Dual parser handles LFM2.5 <code class="inline-code">&lt;|tool_call_start|&gt;</code> syntax cleanly.</td>
+                    <td class="note-col">~0.35 GB for constrained laptops. Quote-aware balanced-paren parser handles <code class="inline-code">&lt;|tool_call_start|&gt;</code> arguments containing parentheses like <code class="inline-code">"(R)-donepezil"</code>.</td>
                   </tr>
                   <tr>
                     <td><strong>Neural Voice TTS</strong></td>
                     <td class="mono">onnx-community/Supertonic-TTS-2-ONNX</td>
                     <td class="mono">WASM default (opt-in WebGPU)</td>
-                    <td class="note-col">~260 MB model + 51 KB speaker style vectors (<code class="inline-code">F1–F3</code>, <code class="inline-code">M1–M3</code>). 44.1 kHz, 5 flow-matching steps in <code class="inline-code">src/voice/ttsWorker.ts</code>.</td>
+                    <td class="note-col">~260 MB model + 51 KB speaker vectors (<code class="inline-code">F1–F3</code>, <code class="inline-code">M1–M3</code>). 44.1 kHz, 5 flow-matching steps in <code class="inline-code">src/voice/ttsWorker.ts</code>.</td>
                   </tr>
                   <tr>
                     <td><strong>Instant Voice Fallback</strong></td>
                     <td class="mono">Web Speech API (speechSynthesis)</td>
                     <td class="mono">Built-in OS Engine</td>
-                    <td class="note-col">Zero download. Normalizes Å, π–π, IC50, and chemical names via <code class="inline-code">formatForSpeech()</code>; prefers Enhanced/Natural OS voices at <code class="inline-code">pitch: 1.0</code>.</td>
+                    <td class="note-col">Zero download. Normalizes Å, π–π, IC50, and chemical terms via <code class="inline-code">formatForSpeech()</code>; prefers natural OS voices at <code class="inline-code">pitch: 1.0</code>.</td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <div class="methods-grid">
               <div class="methods-card">
-                <div class="methods-card-title">LFM3 Reliability Safeguards</div>
+                <div class="methods-card-title">Grounding &amp; Search Safeguards</div>
                 <ul class="methods-list">
-                  <li><strong>256-token chunked prefill:</strong> Prevents browser WebGPU command-buffer TDR timeouts during long prompts.</li>
-                  <li><strong>VRAM adapter check:</strong> Inspects <code class="inline-code">adapter.limits.maxBufferSize</code> and surfaces a warning on low-VRAM GPUs, with cancelable downloads.</li>
-                  <li><strong>5 grounded tools:</strong> <code class="inline-code">focus_region</code>, <code class="inline-code">highlight_residues</code>, <code class="inline-code">set_visual_layers</code>, <code class="inline-code">search_literature</code>, and <code class="inline-code">get_science_data</code>.</li>
-                  <li><strong>Zero-match guard:</strong> Unmatched <code class="inline-code">search_literature</code> queries return an empty list instead of unrelated fallback papers to reduce hallucinated citations.</li>
+                  <li><strong>Verified PMID rendering:</strong> Both <code class="inline-code">client.ts</code> and <code class="inline-code">main.ts</code> check every emitted <code class="inline-code">PMID</code> against <code class="inline-code">literature.json</code>; unknown IDs display as non-clickable <code class="inline-code">[unverified ref]</code> tags instead of fake citation buttons.</li>
+                  <li><strong>Strict literature search:</strong> Uses whole-word regex, exact residue matching (never substring <code class="inline-code">"his"</code> → <code class="inline-code">HIS447</code>), expanded stop words, minimum keyword score (<code class="inline-code">≥ 3</code>), and requires keyword matches before applying any <code class="inline-code">region_id</code> boost.</li>
+                  <li><strong>Decode speed telemetry:</strong> Measures generated token count (<code class="inline-code">seqLen − promptLen</code>) divided by decode time after the first streamed token (excluding prompt prefill).</li>
                 </ul>
               </div>
               <div class="methods-card">
-                <div class="methods-card-title">Voice Pipeline &amp; Static Hosting</div>
+                <div class="methods-card-title">WASM Threading &amp; Memory Notes</div>
                 <ul class="methods-list">
                   <li><strong>Why WASM default for TTS?</strong> Running <code class="inline-code">LFM3-1.7B</code> and <code class="inline-code">Supertonic-TTS-2</code> simultaneously on WebGPU can exhaust laptop VRAM; defaulting TTS to WASM avoids OOM crashes while keeping WebGPU opt-in.</li>
-                  <li><strong>Pipelined audio:</strong> Replies stream sentence-by-sentence into a lookahead <code class="inline-code">AudioContext</code> queue; intermediate tool-calling rounds are suppressed so raw tags are never spoken.</li>
-                  <li><strong>CDN WASM runtime:</strong> ONNX Runtime WASM loads from jsDelivr CDN, avoiding multi-threading COOP/COEP issues on standard GitHub Pages static hosting.</li>
+                  <li><strong>COOP/COEP threading reality:</strong> Multi-threaded WASM requires <code class="inline-code">SharedArrayBuffer</code> via host-page COOP/COEP headers. Standard GitHub Pages does not send those headers, so both workers explicitly force single-threaded WASM (<code class="inline-code">numThreads = 1</code>) when <code class="inline-code">!self.crossOriginIsolated</code>.</li>
+                  <li><strong>Version-matched CDN WASM:</strong> Workers rely on <code class="inline-code">@huggingface/transformers</code>' built-in object CDN configuration (keeping browser WASM caching intact). Note Vite still emits a fallback 26 MB <code class="inline-code">.wasm</code> asset in <code class="inline-code">dist/assets/</code> due to static URL tracing inside <code class="inline-code">onnxruntime-web</code>.</li>
                 </ul>
               </div>
             </div>
@@ -552,7 +565,7 @@ function init(): void {
               <span class="sources-section-num">Section 06</span>
             </div>
             <p>
-              All papers below were retrieved via PubMed / NCBI E-utilities and stored in <code class="inline-code">public/data/literature.json</code>. Each record is linked to specific gorge regions and residues in the 3D scene and surfaced verbatim inside the Docent's citation drawers.
+              Bibliographic metadata and MeSH terms come from PubMed / NCBI E-utilities XML. Each paper is tagged with its exact <strong>species</strong> and <strong>study type</strong> to avoid silent cross-species (e.g., <em>Torpedo californica</em> or <em>Mus musculus</em>) or method conflations. Summaries are concise original text—no copyrighted publisher abstracts are redistributed.
             </p>
             <div class="bib-grid">
               ${literature
@@ -562,8 +575,11 @@ function init(): void {
                       <div class="bib-title">${escapeHtml(p.title)}</div>
                       <div class="bib-meta">${escapeHtml(p.authors)} · ${escapeHtml(p.journal)} (${escapeHtml(p.year)}) · PMID:${escapeHtml(p.pmid)}</div>
                       <div class="bib-takeaway">${escapeHtml(p.keyTakeaway)}</div>
+                      <div style="font-size:12px;color:var(--text-muted);line-height:1.45;">${escapeHtml(p.summary)}</div>
                       <div class="bib-footer">
                         <div class="bib-tags">
+                          ${p.species ? `<span class="tag-pill warm">${escapeHtml(p.species)}</span>` : ''}
+                          ${p.studyType ? `<span class="tag-pill water">${escapeHtml(p.studyType)}</span>` : ''}
                           ${p.linkedRegions.map((r) => `<span class="tag-pill primary">${escapeHtml(r.replace(/_/g, ' '))}</span>`).join('')}
                           ${p.linkedResidues.slice(0, 4).map((res) => `<span class="tag-pill">${escapeHtml(res)}</span>`).join('')}
                         </div>
@@ -584,48 +600,53 @@ function init(): void {
             <div class="sources-section-head">
               <h2 class="sources-section-title">
                 <span class="material-symbols-outlined">terminal</span>
-                Reproducibility, Licenses &amp; Attributions
+                Reproducibility, Tests &amp; Licenses
               </h2>
               <span class="sources-section-num">Section 07</span>
             </div>
             <p>
-              The full source code, automated test suite, and static-bundle compiler live on GitHub at <a class="ext-link" href="https://github.com/J-Rebs/ache-gorge-atlas" target="_blank" rel="noopener">J-Rebs/ache-gorge-atlas ↗</a>. To reproduce the build locally:
+              Repository source code is released under the <strong>MIT License</strong> at <a class="ext-link" href="https://github.com/J-Rebs/ache-gorge-atlas" target="_blank" rel="noopener">J-Rebs/ache-gorge-atlas ↗</a>. Reproduce the entire pipeline from scratch on any fresh clone with Python 3 and Node 22:
             </p>
             <pre class="code-block">git clone https://github.com/J-Rebs/ache-gorge-atlas.git
 cd ache-gorge-atlas
+python3 scripts/fetch_raw_data.py       # downloads full paginated APIs + SHA-256 manifest
+python3 scripts/build_science_bundle.py # compiles public/data/{ache_4ey7,science_telemetry,literature,provenance}.json
+python3 -m unittest scripts/test_science_bundle.py
+
 npm install
-npm test        # 13 unit tests (LFM3/LFM2.5 tool parser, lit search, speech formatter)
-npm run build   # strict TypeScript check + multi-page Vite bundle (index.html + sources.html)
-npm run preview # serves production dist/ at http://localhost:4173
+npm test        # parser, adversarial searchLiterature, speech formatter & JSON integrity tests
+npm run build   # strict TypeScript check + multi-page Vite build
+npm run preview # serves dist/ at http://localhost:4173</pre>
 
-# Optional: rebuild public/data/*.json from raw Antigravity exports in scripts/raw/
-python3 scripts/build_science_bundle.py</pre>
-
-            <h3>Data &amp; Model Terms</h3>
+            <h3>Database &amp; Model Licenses</h3>
             <div class="license-grid">
               ${attributions
                 .map(
                   (a) => `
                     <div class="license-card">
                       <a class="ext-link" style="width:fit-content;" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.name)} ↗</a>
-                      <span class="license-note">Scientific database attribution &amp; usage policy.</span>
+                      <span class="license-note">${escapeHtml(a.license ?? 'Database attribution & usage policy.')}</span>
                     </div>
                   `,
                 )
                 .join('')}
               <div class="license-card">
                 <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/LFM3-1.7B-ONNX" target="_blank" rel="noopener">Liquid AI LFM3-1.7B-ONNX ↗</a>
-                <span class="license-note">Distributed under the LFM Open License v1.0.</span>
+                <span class="license-note">LFM Open License v1.0 (free for research/non-commercial &amp; companies under \$10M annual revenue; verify current terms on model card).</span>
+              </div>
+              <div class="license-card">
+                <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/LFM2.5-350M-ONNX" target="_blank" rel="noopener">Liquid AI LFM2.5-350M-ONNX ↗</a>
+                <span class="license-note">LFM Open License v1.0 (compact fallback model; verify current terms on model card).</span>
               </div>
               <div class="license-card">
                 <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/Supertonic-TTS-2-ONNX" target="_blank" rel="noopener">Supertone Supertonic-TTS-2-ONNX ↗</a>
-                <span class="license-note">Distributed under the OpenRAIL-M style model license.</span>
+                <span class="license-note">BigScience Open RAIL-M license (includes use-based restrictions; verify current terms on model card).</span>
               </div>
             </div>
           </section>
 
           <footer class="sources-footer glass-panel">
-            <span>AChE Gorge Atlas · Static experimental prototype built with Three.js, Vite, Liquid AI LFM3 &amp; Antigravity Science Plugins.</span>
+            <span>AChE Gorge Atlas · MIT-licensed experimental prototype built with Three.js, Vite &amp; Liquid AI LFM3.</span>
             <div style="display:flex;gap:14px;flex-wrap:wrap;">
               <a class="ext-link" href="./index.html">← 3D Atlas</a>
               <a class="ext-link" href="https://github.com/J-Rebs/ache-gorge-atlas" target="_blank" rel="noopener">GitHub Repo ↗</a>

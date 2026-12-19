@@ -183,12 +183,17 @@ export class LfmClient {
       const content = String(msg.content ?? '');
       const thinking = String(msg.thinking ?? '');
       const pmids = extractPmids(content);
+      const verifiedPmids: string[] = [];
       for (const pmid of pmids) {
         const hit = this.literature.find((p) => p.pmid === pmid);
-        if (hit) this.turnSources.set(pmid, hit);
+        if (hit) {
+          this.turnSources.set(pmid, hit);
+          verifiedPmids.push(pmid);
+        }
       }
       const preset = MODEL_PRESETS.find((p) => p.id === this.currentPresetId) ?? MODEL_PRESETS[0];
-      const allPmids = Array.from(new Set([...pmids, ...this.turnSources.keys()]));
+      // Only return PMIDs verified against the curated literature bundle (never authenticate fabricated IDs).
+      const allPmids = Array.from(new Set([...verifiedPmids, ...this.turnSources.keys()]));
       this.cb.onDone({
         content,
         thinking,

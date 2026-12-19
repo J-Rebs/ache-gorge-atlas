@@ -1,0 +1,129 @@
+{
+  "builtUtc": "2026-12-19T15:15:56Z",
+  "fetchedUtc": "2026-12-19T15:15:39Z",
+  "versions": {
+    "pdbId": "4EY7",
+    "chembl": "ChEMBL_37",
+    "ensembl": "release 116",
+    "gtex": "gtex_v10",
+    "uniprot": "P22303"
+  },
+  "fallbacks": [],
+  "rawArtifacts": [
+    {
+      "file": "4EY7.pdb",
+      "url": "https://files.rcsb.org/download/4EY7.pdb",
+      "bytes": 794610,
+      "sha256": "6bca2109d7b512a576458c3261e597bb5159e8fb43162c5b6c88df71f9fcdbd2"
+    },
+    {
+      "file": "pubchem_donepezil_props.json",
+      "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/3152/property/MolecularFormula,MolecularWeight,ExactMass,XLogP,TPSA,HBondDonorCount,HBondAcceptorCount,RotatableBondCount,SMILES,ConnectivitySMILES,InChIKey/JSON",
+      "bytes": 554,
+      "sha256": "0f01ec8c9972b7d65cff6760551c6f002255ee379a09dc8e63f2a5972300d5d9"
+    },
+    {
+      "file": "pubchem_donepezil_r.json",
+      "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/1150567/property/SMILES,IsomericSMILES,InChIKey,IUPACName/JSON",
+      "bytes": 323,
+      "sha256": "e2c0a706beb0790cce5644a253b87d5674919b93c5d32e826c3f43a18a0843ca"
+    },
+    {
+      "file": "pubchem_galantamine.json",
+      "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/9651/property/InChIKey,SMILES/JSON",
+      "bytes": 217,
+      "sha256": "b93b39e469ef8bc24dcef427c2f0e80e8dac0132e311bf356dc3b7c87bbd6a87"
+    },
+    {
+      "file": "pubchem_rivastigmine.json",
+      "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/77991/property/InChIKey,SMILES/JSON",
+      "bytes": 203,
+      "sha256": "b034220b2b6ec9d476d673d91ed9b4f1c87ec2381e710afef8c1e5486e5532a9"
+    },
+    {
+      "file": "chembl_status.json",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/status.json",
+      "bytes": 212,
+      "sha256": "29dc1fb09487a8d2962253a4d0d92c4ded0aa0d831effab42445d0c3483d4740"
+    },
+    {
+      "file": "chembl_donepezil_ache_full.json",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/activity.json?molecule_chembl_id=CHEMBL502&target_chembl_id=CHEMBL220&standard_type__in=IC50,Ki&limit=1000",
+      "bytes": 364687,
+      "sha256": "2865d09ec25dad9f62e66e4b63c89fb52df4de41252608a42c901f98a27d1a0f",
+      "note": "1 page(s), 178/178 activities"
+    },
+    {
+      "file": "chembl_donepezil_bche_full.json",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/activity.json?molecule_chembl_id=CHEMBL502&target_chembl_id=CHEMBL1914&standard_type__in=IC50,Ki&limit=1000",
+      "bytes": 211865,
+      "sha256": "c8b673e815902634b048b01168ff27a4032aca37bdb9c37cc15ca198b3fbd72b",
+      "note": "1 page(s), 104/104 activities"
+    },
+    {
+      "file": "chembl_galantamine_ache_full.json",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/activity.json?molecule_chembl_id=CHEMBL659&target_chembl_id=CHEMBL220&standard_type__in=IC50,Ki&limit=1000",
+      "bytes": 184745,
+      "sha256": "086247c32b25a476373fa392f27fb8148ddcb083d5adadbcf9157789410e92b7",
+      "note": "1 page(s), 94/94 activities"
+    },
+    {
+      "file": "chembl_galantamine_bche_full.json",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/activity.json?molecule_chembl_id=CHEMBL659&target_chembl_id=CHEMBL1914&standard_type__in=IC50,Ki&limit=1000",
+      "bytes": 122993,
+      "sha256": "cc95710da723ac5d52a0d4633efd31f112d6eb7c792274b33852a7677c89357b",
+      "note": "1 page(s), 61/61 activities"
+    },
+    {
+      "file": "chembl_rivastigmine_ache_full.json",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/activity.json?molecule_chembl_id=CHEMBL636&target_chembl_id=CHEMBL220&standard_type__in=IC50,Ki&limit=1000",
+      "bytes": 124857,
+      "sha256": "de14039fdb7cd2f5933cc650b239ddb736f09318cffe45145ead8e8782a1ab8c",
+      "note": "1 page(s), 61/61 activities"
+    },
+    {
+      "file": "chembl_rivastigmine_bche_full.json",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/activity.json?molecule_chembl_id=CHEMBL636&target_chembl_id=CHEMBL1914&standard_type__in=IC50,Ki&limit=1000",
+      "bytes": 117127,
+      "sha256": "7359b276e58d18c0ceb990f4555fa77a09f9408c90972e232b3f260e2509cb8c",
+      "note": "1 page(s), 55/55 activities"
+    },
+    {
+      "file": "ensembl_info.json",
+      "url": "https://rest.ensembl.org/info/data/?content-type=application/json",
+      "bytes": 18,
+      "sha256": "86e87c46ae1a424702676493d024d0508ce60f6c951b0b2803ce10269e09c20c"
+    },
+    {
+      "file": "ensembl_ache_gene_expanded.json",
+      "url": "https://rest.ensembl.org/lookup/id/ENSG00000087085?expand=1;content-type=application/json",
+      "bytes": 61820,
+      "sha256": "fd665bd99864dad9751d39e54afd6be076a37ad496b34307ba56955fe025193f"
+    },
+    {
+      "file": "ensembl_ache_uniprot.json",
+      "url": "https://rest.ensembl.org/xrefs/id/ENSG00000087085?external_db=UniProt%;content-type=application/json",
+      "bytes": 1821,
+      "sha256": "760f4e0506febb7dda578c1559c7d6d7f844ca58a7fa2773b07b9f5c025f5fb8"
+    },
+    {
+      "file": "gtex_ache_id.json",
+      "url": "https://gtexportal.org/api/v2/reference/gene?geneId=ACHE&gencodeVersion=v39&genomeBuild=GRCh38%2Fhg38",
+      "bytes": 68,
+      "sha256": "45d3441bad02be0ea08b444ddab84b80fe9f470d7e369eb9101b2156928a6967"
+    },
+    {
+      "file": "gtex_ache_tissues.json",
+      "url": "https://gtexportal.org/api/v2/expression/medianGeneExpression?gencodeId=ENSG00000087085.16&datasetId=gtex_v10",
+      "bytes": 2327,
+      "sha256": "5107b5f5b9685b37ede166f497526ea44a16a4a589cb7763ffb1defae6aa167a"
+    },
+    {
+      "file": "pubmed_metadata.json",
+      "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=23035744,31176713,1678899,8506359,32096991,28503857,12197759,1517212,34546589,8122110,8608006,17914039&retmode=xml",
+      "bytes": 8574,
+      "sha256": "0c8e41739164193c3dd8c6e4fe0288fad114c1ae1cb60edcc7c22f6e60976a9c",
+      "note": "12 metadata records (no copyrighted full abstracts stored)"
+    }
+  ]
+}

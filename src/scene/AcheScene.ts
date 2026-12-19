@@ -271,7 +271,8 @@ export class AcheScene {
 
   private backboneGroup = new THREE.Group();
   private dimerGroup = new THREE.Group();
-  private ptmGroup = new THREE.Group();
+  private ptmGroupA = new THREE.Group();
+  private ptmGroupB = new THREE.Group();
   private gorgeGroup = new THREE.Group();
   private residueGroup = new THREE.Group();
   private ligandGroup = new THREE.Group();
@@ -308,7 +309,7 @@ export class AcheScene {
     cpkColors: false,
   };
   private highlightedResidues = new Set<string>();
-  private highlightedMoieties = new Set<Exclude<MoietyId, 'linker'>>(['indanone', 'piperidine', 'benzyl']);
+  private highlightedMoieties = new Set<MoietyId>(['indanone', 'piperidine', 'benzyl']);
   private activeInteractionTypes = new Set<InteractionType>(ALL_INTERACTION_TYPES);
 
   private animActive = false;
@@ -378,7 +379,8 @@ export class AcheScene {
 
     this.scene.add(this.dimerGroup);
     this.scene.add(this.backboneGroup);
-    this.scene.add(this.ptmGroup);
+    this.scene.add(this.ptmGroupA);
+    this.scene.add(this.ptmGroupB);
     this.scene.add(this.gorgeGroup);
     this.scene.add(this.residueGroup);
     this.scene.add(this.ligandGroup);
@@ -437,7 +439,21 @@ export class AcheScene {
     return mesh;
   }
 
-  /** Build single, double (parallel twin cylinders), or aromatic (core + dashed side rail) bond geometry. */
+  /** Compute an in-plane perpendicular direction for double/aromatic bond offsets using a local reference point (e.g., ring centroid or bonded neighbor). */
+  private computeBondPlanePerp(p1: THREE.Vector3, p2: THREE.Vector3, planeRef?: THREE.Vector3): THREE.Vector3 {
+    const axis = new THREE.Vector3().subVectors(p2, p1).normalize();
+    if (planeRef) {
+      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+      const toRef = new THREE.Vector3().subVectors(planeRef, mid);
+      // Project toRef perpendicular to bond axis so secondary rail points INTO the ring / in the molecular plane
+      toRef.addScaledVector(axis, -toRef.dot(axis));
+      if (toRef.lengthSq() > 1e-4) return toRef.normalize();
+    }
+    const up = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    return new THREE.Vector3().crossVectors(axis, up).normalize();
+  }
+
+  /** Build single, double (parallel twin cylinders), or aromatic (core + 3-segment dashed in-plane rail) bond geometry. */
   private addTypedBond(
     parent: THREE.Group,
     p1: THREE.Vector3,
@@ -446,10 +462,10 @@ export class AcheScene {
     order: number,
     mat: THREE.Material,
     selection?: SceneSelection,
+    planeRef?: THREE.Vector3,
   ): void {
     const axis = new THREE.Vector3().subVectors(p2, p1).normalize();
-    const up = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-    const perp = new THREE.Vector3().crossVectors(axis, up).normalize();
+    const perp = this.computeBondPlanePerp(p1, p2, planeRef);
 
     const attach = (m: THREE.Mesh) => {
       if (selection) {
@@ -473,13 +489,55 @@ export class AcheScene {
     // Main bond shaft
     attach(this.buildCylinderBetween(p1, p2, radius * (order === 1.5 ? 0.88 : 1.0), mat, 10));
 
-    // Subtle secondary aromatic partial rail
+    // Coplanar dashed secondary rail (3 segments) pointing toward the ring interior
     if (order === 1.5) {
-      const off = radius * 1.15;
+      const off = radius * 1.18;
       const len = p1.distanceTo(p2);
-      const a = p1.clone().addScaledVector(axis, len * 0.16).addScaledVector(perp, off);
-      const b = p2.clone().addScaledVector(axis, -len * 0.16).addScaledVector(perp, off);
-      attach(this.buildCylinderBetween(a, b, radius * 0.36, mat, 6));
+      const segRanges: [number, number][] = [
+        [0.14, 0.30],
+        [0.42, 0.58],
+        [0.70, 0.86],
+      ];
+      for (const [t0, t1] of segRanges) {
+        const a = p1.clone().addScaledVector(axis, len * t0).addScaledVector(perp, off);
+        const b = p1.clone().addScaledVector(axis, len * t1).addScaledVector(perp, off);
+        attach(this.buildCylinderBetween(a, b, radius * 0.36, mat, 6));
+      }
+    }
+  }
+
+  /** Split a backbone Cα trace into contiguous segments, breaking across missing loops (REMARK 465). */
+  private splitContiguousSegments<T extends { resi: number; pos: Vec3 }>(pts: T[]): { segments: T[][]; gaps: [T, T][] } {
+    const segments: T[][] = [];
+    const gaps: [T, T][] = [];
+    if (pts.length === 0) return { segments, gaps };
+    let cur: T[] = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const next = pts[i];
+      const d = this.toVec3(prev.pos).distanceTo(this.toVec3(next.pos));
+      if (next.resi !== prev.resi + 1 || d > 4.5) {
+        segments.push(cur);
+        gaps.push([prev, next]);
+        cur = [next];
+      } else {
+        cur.push(next);
+      }
+    }
+    if (cur.length > 0) segments.push(cur);
+    return { segments, gaps };
+  }
+
+  private addLoopGapDash(parent: THREE.Group, p1: THREE.Vector3, p2: THREE.Vector3, color: number, opacity: number): void {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+    const len = p1.distanceTo(p2);
+    const steps = Math.max(3, Math.round(len / 0.9));
+    for (let s = 0; s < steps; s++) {
+      const t0 = s / steps;
+      const t1 = Math.min(1, t0 + 0.5 / steps);
+      const a = new THREE.Vector3().lerpVectors(p1, p2, t0);
+      const b = new THREE.Vector3().lerpVectors(p1, p2, t1);
+      parent.add(this.buildCylinderBetween(a, b, 0.09, mat, 5));
     }
   }
 
@@ -488,31 +546,37 @@ export class AcheScene {
     const pts = this.data.backbone;
     if (pts.length < 4) return;
 
-    let runStart = 0;
-    while (runStart < pts.length - 1) {
-      const ss = pts[runStart].ss;
-      let runEnd = runStart + 1;
-      while (runEnd < pts.length - 1 && pts[runEnd].ss === ss) {
-        runEnd++;
+    const { segments, gaps } = this.splitContiguousSegments(pts);
+    for (const seg of segments) {
+      let runStart = 0;
+      while (runStart < seg.length - 1) {
+        const ss = seg[runStart].ss;
+        let runEnd = runStart + 1;
+        while (runEnd < seg.length - 1 && seg[runEnd].ss === ss) {
+          runEnd++;
+        }
+        const slice = seg.slice(Math.max(0, runStart - 1), Math.min(seg.length, runEnd + 2));
+        if (slice.length >= 2) {
+          const curve = new THREE.CatmullRomCurve3(slice.map((p) => this.toVec3(p.pos)), false, 'catmullrom', 0.5);
+          const radius = ss === 'H' ? 0.42 : ss === 'E' ? 0.34 : 0.24;
+          const tube = new THREE.TubeGeometry(curve, Math.max(8, slice.length * 4), radius, 7, false);
+          const baseColor = ss === 'H' ? pal.backboneHelix : ss === 'E' ? pal.backboneSheet : pal.backboneCoil;
+          const mat = new THREE.MeshPhysicalMaterial({
+            color: baseColor,
+            roughness: 0.72,
+            metalness: 0.02,
+            transparent: true,
+            opacity: pal.backboneOpacity,
+            depthWrite: false,
+          });
+          this.backboneGroup.add(new THREE.Mesh(tube, mat));
+          this.backboneMats.push({ ss, mat });
+        }
+        runStart = runEnd;
       }
-      const slice = pts.slice(Math.max(0, runStart - 1), Math.min(pts.length, runEnd + 2));
-      if (slice.length >= 2) {
-        const curve = new THREE.CatmullRomCurve3(slice.map((p) => this.toVec3(p.pos)), false, 'catmullrom', 0.5);
-        const radius = ss === 'H' ? 0.42 : ss === 'E' ? 0.34 : 0.24;
-        const tube = new THREE.TubeGeometry(curve, Math.max(8, slice.length * 4), radius, 7, false);
-        const baseColor = ss === 'H' ? pal.backboneHelix : ss === 'E' ? pal.backboneSheet : pal.backboneCoil;
-        const mat = new THREE.MeshPhysicalMaterial({
-          color: baseColor,
-          roughness: 0.72,
-          metalness: 0.02,
-          transparent: true,
-          opacity: pal.backboneOpacity,
-          depthWrite: false,
-        });
-        this.backboneGroup.add(new THREE.Mesh(tube, mat));
-        this.backboneMats.push({ ss, mat });
-      }
-      runStart = runEnd;
+    }
+    for (const [gA, gB] of gaps) {
+      this.addLoopGapDash(this.backboneGroup, this.toVec3(gA.pos), this.toVec3(gB.pos), pal.backboneCoil, 0.35);
     }
   }
 
@@ -520,8 +584,6 @@ export class AcheScene {
     const pts = this.data.dimerBackbone ?? [];
     if (pts.length < 4) return;
     const pal = PALETTES[this.theme];
-    const curve = new THREE.CatmullRomCurve3(pts.map((p) => this.toVec3(p.pos)), false, 'catmullrom', 0.5);
-    const tube = new THREE.TubeGeometry(curve, Math.min(900, pts.length * 2), 0.34, 6, false);
     this.dimerMat = new THREE.MeshPhysicalMaterial({
       color: pal.dimerColor,
       roughness: 0.78,
@@ -530,7 +592,16 @@ export class AcheScene {
       opacity: 0.28,
       depthWrite: false,
     });
-    this.dimerGroup.add(new THREE.Mesh(tube, this.dimerMat));
+    const { segments, gaps } = this.splitContiguousSegments(pts);
+    for (const seg of segments) {
+      if (seg.length < 2) continue;
+      const curve = new THREE.CatmullRomCurve3(seg.map((p) => this.toVec3(p.pos)), false, 'catmullrom', 0.5);
+      const tube = new THREE.TubeGeometry(curve, Math.min(900, Math.max(8, seg.length * 2)), 0.34, 6, false);
+      this.dimerGroup.add(new THREE.Mesh(tube, this.dimerMat));
+    }
+    for (const [gA, gB] of gaps) {
+      this.addLoopGapDash(this.dimerGroup, this.toVec3(gA.pos), this.toVec3(gB.pos), pal.dimerColor, 0.2);
+    }
     this.dimerGroup.visible = false;
   }
 
@@ -538,6 +609,8 @@ export class AcheScene {
     const pal = PALETTES[this.theme];
     const ssGeom = new THREE.SphereGeometry(0.46, 14, 14);
     for (const ds of this.data.disulfides ?? []) {
+      const parentChain = ds.parentChain ?? 'A';
+      const targetGroup = parentChain === 'B' ? this.ptmGroupB : this.ptmGroupA;
       const mat = new THREE.MeshStandardMaterial({
         color: pal.disulfideColor,
         roughness: 0.3,
@@ -548,7 +621,7 @@ export class AcheScene {
       const sel: SceneSelection = {
         kind: 'residue',
         id: ds.id,
-        title: `${ds.resA}–${ds.resB} Disulfide`,
+        title: `${ds.resA}–${ds.resB} Disulfide (Chain ${parentChain})`,
         badge: `S–S · ${ds.distance.toFixed(2)} Å`,
         note: 'Conserved intramolecular disulfide bond stabilizing the α/β-hydrolase fold of human AChE.',
       };
@@ -560,13 +633,15 @@ export class AcheScene {
       s2.userData.selection = sel;
       const cyl = this.buildCylinderBetween(p1, p2, 0.2, mat, 10);
       cyl.userData.selection = sel;
-      this.ptmGroup.add(s1, s2, cyl);
+      targetGroup.add(s1, s2, cyl);
       this.pickables.push(s1, s2, cyl);
       this.disulfideMats.push(mat);
     }
 
     const glyGeom = new THREE.DodecahedronGeometry(1.15, 0);
     for (const g of this.data.glycans ?? []) {
+      const parentChain = g.parentChain ?? 'A';
+      const targetGroup = parentChain === 'B' ? this.ptmGroupB : this.ptmGroupA;
       const mat = new THREE.MeshStandardMaterial({
         color: pal.glycanColor,
         roughness: 0.35,
@@ -580,14 +655,15 @@ export class AcheScene {
         kind: 'residue',
         id: g.id,
         title: `N-Glycan · ${g.name}`,
-        badge: `Chain ${g.chain} · ${g.atomCount} atoms`,
-        note: 'Carbohydrate moiety on human AChE (explains why recombinant expression uses HEK-293 cells rather than E. coli).',
+        badge: `${g.attachedResidue || `Chain ${g.chain}`} · ${g.atomCount} atoms`,
+        note: 'Resolved monosaccharide from PDB 4EY7 LINK records (glycosylation requires eukaryotic expression such as HEK-293 cells).',
       } satisfies SceneSelection;
-      this.ptmGroup.add(mesh);
+      targetGroup.add(mesh);
       this.pickables.push(mesh);
       this.glycanMats.push(mat);
     }
-    this.ptmGroup.visible = false;
+    this.ptmGroupA.visible = false;
+    this.ptmGroupB.visible = false;
   }
 
   private buildGorgeTunnel(): void {
@@ -602,7 +678,8 @@ export class AcheScene {
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
       const p = curve.getPointAt(t);
-      const r = 4.5 * Math.pow(1 - t, 1.8) + 2.6 + Math.sin(t * Math.PI * 1.15) * -0.55 + (t > 0.75 ? (t - 0.75) * 4.2 : 0);
+      // Schematic illustrative guide along the active-site axis (not a CAVER/HOLE solvent-excluded surface)
+      const r = 2.8 * Math.pow(1 - t, 1.5) + 1.9 + Math.sin(t * Math.PI * 1.1) * -0.35 + (t > 0.78 ? (t - 0.78) * 2.5 : 0);
       const n = frames.normals[i];
       const b = frames.binormals[i];
       for (let j = 0; j <= radial; j++) {
@@ -704,7 +781,21 @@ export class AcheScene {
           transparent: true,
           opacity: 0.9,
         });
-        this.addTypedBond(group, this.toVec3(ai.pos), this.toVec3(aj.pos), 0.11, order ?? 1, mat, selection);
+        // Use residue side-chain center for aromatic rings, or neighbor atom for carbonyl/carboxylate planarity
+        let planeRef: THREE.Vector3 | undefined;
+        if (order === 1.5 || order >= 2) {
+          if (res.resn === 'ASP' || res.resn === 'GLU') {
+            planeRef = this.toVec3(
+              res.atoms.find((a) => (res.resn === 'ASP' ? a.name === 'OD2' || a.name === 'OD1' : a.name === 'OE2' || a.name === 'OE1') && a.name !== ai.name && a.name !== aj.name)?.pos ?? res.center,
+            );
+          } else if (ai.name === 'C' || aj.name === 'C') {
+            const caAtom = res.atoms.find((a) => a.name === 'CA');
+            if (caAtom) planeRef = this.toVec3(caAtom.pos);
+          } else {
+            planeRef = this.toVec3(res.center);
+          }
+        }
+        this.addTypedBond(group, this.toVec3(ai.pos), this.toVec3(aj.pos), 0.11, order ?? 1, mat, selection, planeRef);
         bondEntries.push({ mat });
       });
 
@@ -719,6 +810,18 @@ export class AcheScene {
 
       this.addLabelAnchor(res.id, res.label, ROLE_BADGES[res.role], 'residue', this.toVec3(res.center), selection);
     }
+
+    // Draw covalent peptide bonds connecting sequential key residues (e.g., Glu202–Ser203–Ala204, Gly121–Gly122)
+    for (const ib of this.data.interResidueBonds ?? []) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: pal.backboneCoil,
+        roughness: 0.55,
+        metalness: 0.02,
+        transparent: true,
+        opacity: 0.72,
+      });
+      this.residueGroup.add(this.buildCylinderBetween(this.toVec3(ib.p1), this.toVec3(ib.p2), 0.095, mat, 8));
+    }
   }
 
   private buildLigand(): void {
@@ -728,8 +831,21 @@ export class AcheScene {
     const sphereHet = new THREE.SphereGeometry(0.42, 20, 20);
     const moietyMap = new Map(lig.moieties.map((m) => [m.id, m]));
 
+    // Precompute ring centroids so aromatic/carbonyl secondary rails lie strictly coplanar inside each ring
+    const centroidOf = (names: Set<string>): THREE.Vector3 | undefined => {
+      const pts = lig.atoms.filter((a) => names.has(a.name)).map((a) => this.toVec3(a.pos));
+      if (pts.length === 0) return undefined;
+      const c = new THREE.Vector3();
+      pts.forEach((p) => c.add(p));
+      return c.divideScalar(pts.length);
+    };
+    const indanoneAro = new Set(['C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
+    const benzylAro = new Set(['C18', 'C19', 'C20', 'C21', 'C22', 'C23']);
+    const indanoneRef = centroidOf(indanoneAro);
+    const benzylRef = centroidOf(benzylAro);
+
     lig.atoms.forEach((a) => {
-      const mId = a.moiety ?? 'linker';
+      const mId: MoietyId = a.moiety ?? 'piperidine';
       const isHet = a.elem === 'N' || a.elem === 'O';
       const mat = new THREE.MeshStandardMaterial({
         color: this.elementColor(a.elem, pal.ligandCarbon, pal),
@@ -741,7 +857,7 @@ export class AcheScene {
       const mesh = new THREE.Mesh(isHet ? sphereHet : sphereC, mat);
       mesh.position.set(...a.pos);
 
-      const mInfo = mId === 'linker' ? moietyMap.get('piperidine') : moietyMap.get(mId);
+      const mInfo = moietyMap.get(mId);
       const extraTag = a.formalCharge ? ' (+1 at pH 7.4)' : a.chirality ? ` (${a.chirality}-chiral)` : '';
       const sel: SceneSelection = {
         kind: 'moiety',
@@ -760,12 +876,16 @@ export class AcheScene {
       if (a.formalCharge === 1) {
         this.addLabelAnchor('charge_n14', 'N14⁺', undefined, 'charge', this.toVec3(a.pos).add(new THREE.Vector3(0, 0.72, 0)), sel);
       }
+      // Explicit stereocenter badge on C8 (R)
+      if (a.chirality) {
+        this.addLabelAnchor('chiral_c8', `C8 (${a.chirality})`, undefined, 'charge', this.toVec3(a.pos).add(new THREE.Vector3(0, -0.78, 0)), sel);
+      }
     });
 
     lig.bonds.forEach(([i, j, order]) => {
       const ai = lig.atoms[i];
       const aj = lig.atoms[j];
-      const mId = ai.moiety === aj.moiety ? (ai.moiety ?? 'linker') : (ai.moiety ?? aj.moiety ?? 'linker');
+      const mId: MoietyId = ai.moiety === aj.moiety ? (ai.moiety ?? 'piperidine') : (ai.moiety ?? aj.moiety ?? 'piperidine');
       const mat = new THREE.MeshStandardMaterial({
         color: this.layers.cpkColors ? CPK_COLORS.C : pal.ligandCarbon,
         roughness: 0.24,
@@ -773,7 +893,7 @@ export class AcheScene {
         transparent: true,
         opacity: 1.0,
       });
-      const mInfo = mId === 'linker' ? moietyMap.get('piperidine') : moietyMap.get(mId);
+      const mInfo = moietyMap.get(mId);
       const sel: SceneSelection = {
         kind: 'moiety',
         id: mId,
@@ -781,7 +901,14 @@ export class AcheScene {
         badge: 'E20 · (R)-Donepezil',
         note: mInfo ? mInfo.description : 'Dual-site reversible inhibitor spanning the AChE aromatic gorge.',
       };
-      this.addTypedBond(this.ligandGroup, this.toVec3(ai.pos), this.toVec3(aj.pos), 0.18, order ?? 1, mat, sel);
+      let planeRef: THREE.Vector3 | undefined;
+      if (indanoneAro.has(ai.name) && indanoneAro.has(aj.name)) planeRef = indanoneRef;
+      else if (benzylAro.has(ai.name) && benzylAro.has(aj.name)) planeRef = benzylRef;
+      else if (order >= 2) {
+        const c6 = lig.atoms.find((x) => x.name === 'C6');
+        if (c6) planeRef = this.toVec3(c6.pos);
+      }
+      this.addTypedBond(this.ligandGroup, this.toVec3(ai.pos), this.toVec3(aj.pos), 0.18, order ?? 1, mat, sel, planeRef);
       this.ligandBondMats.push({ moiety: mId, mat });
     });
   }
@@ -1024,14 +1151,14 @@ export class AcheScene {
     const ligBase = this.layers.cpkColors ? CPK_COLORS.C : pal.ligandCarbon;
     const ligHi = this.layers.cpkColors ? CPK_COLORS.C : pal.ligandHighlight;
     for (const la of this.ligandAtoms) {
-      const isActive = la.moiety === 'linker' ? activeMoieties.size > 0 : activeMoieties.has(la.moiety);
+      const isActive = activeMoieties.has(la.moiety);
       la.mat.color.setHex(this.elementColor(la.elem, isActive ? ligHi : ligBase, pal));
       la.mat.opacity = isActive ? 1.0 : 0.34;
       la.mat.emissive.setHex(isActive && activeMoieties.size < 3 ? ligHi : 0x000000);
       la.mat.emissiveIntensity = isActive && activeMoieties.size < 3 ? 0.25 : 0;
     }
     for (const lb of this.ligandBondMats) {
-      const isActive = lb.moiety === 'linker' ? activeMoieties.size > 0 : activeMoieties.has(lb.moiety);
+      const isActive = activeMoieties.has(lb.moiety);
       lb.mat.color.setHex(isActive ? ligHi : ligBase);
       lb.mat.opacity = isActive ? 1.0 : 0.34;
       lb.mat.emissive.setHex(isActive && activeMoieties.size < 3 ? ligHi : 0x000000);
@@ -1043,7 +1170,8 @@ export class AcheScene {
     this.gorgeGroup.visible = this.layers.showGorgeSurface;
     this.backboneGroup.visible = this.layers.showBackbone;
     this.dimerGroup.visible = this.layers.showDimer;
-    this.ptmGroup.visible = this.layers.showPtms;
+    this.ptmGroupA.visible = this.layers.showPtms;
+    this.ptmGroupB.visible = this.layers.showPtms && this.layers.showDimer;
     this.interactionGroup.visible = this.layers.showInteractions;
 
     for (const ib of this.interactionBundles) {
@@ -1131,7 +1259,7 @@ export class AcheScene {
     this.flyTo([nextPos.x, nextPos.y, nextPos.z], [center.x, center.y, center.z]);
   }
 
-  highlightMoiety(moietyId: Exclude<MoietyId, 'linker'>): void {
+  highlightMoiety(moietyId: MoietyId): void {
     this.highlightedMoieties = new Set([moietyId]);
     if (!this.layers.showLigand) this.layers.showLigand = true;
     if (moietyId === 'indanone') this.focusRegion('pas_entrance');

@@ -92,7 +92,7 @@ function withFocusPreserved(fn: () => void): void {
   }
 }
 
-function renderMessageText(text: string, mode: DocentMode): string {
+function renderMessageText(text: string, mode: DocentMode, validPmids?: Set<string>): string {
   let s = text;
   if (mode === 'explore') {
     s = s.replace(/\s*\[?\bPMID[:\s]*[0-9]{6,9}\b\]?/gi, '');
@@ -102,45 +102,57 @@ function renderMessageText(text: string, mode: DocentMode): string {
   if (mode === 'explore') return withBold;
   return withBold.replace(
     /\[?PMID[:\s]*([0-9]{6,9})\]?/gi,
-    (_m, pmid: string) => `<button type="button" class="pmid-inline" data-pmid="${pmid}">PMID:${pmid}</button>`,
+    (_m, pmid: string) => {
+      if (validPmids && !validPmids.has(pmid)) {
+        return `<span class="pmid-unverified" title="Not present in the verified literature bundle">[unverified ref: PMID:${pmid}]</span>`;
+      }
+      return `<button type="button" class="pmid-inline" data-pmid="${pmid}">PMID:${pmid}</button>`;
+    },
   );
 }
 
 function renderDonepezilSvg(): string {
+  // Stereochemistry check at C8 (104,50): prio 1 = C=O (top-left), 2 = indanone CH2 (bottom-left),
+  // 3 = exocyclic C10-piperidine (right, hashed/away), 4 = H (wedge/toward).
+  // 1 -> 2 -> 3 goes counterclockwise with H in FRONT => true (R)-donepezil.
   return `
-    <svg class="chem-2d-svg" viewBox="0 0 320 110" role="img" aria-label="2D chemical schematic of (R)-donepezil with clickable indanone, protonated piperidine, and benzyl moieties">
+    <svg class="chem-2d-svg" viewBox="0 0 326 112" role="img" aria-label="2D chemical schematic of (R)-donepezil with hashed C8-C10 bond showing correct R stereochemistry and bent methylene linkers">
       <!-- Indanone (clickable) -->
       <g class="chem-moiety-hit" data-svg-moiety="indanone">
         <polygon points="34,40 52,30 70,40 70,60 52,70 34,60" fill="none" stroke="var(--primary)" stroke-width="2" />
         <circle cx="52" cy="50" r="10" fill="none" stroke="var(--primary)" stroke-width="1" stroke-dasharray="3 2" />
         <line x1="34" y1="40" x2="18" y2="31" stroke="var(--primary)" stroke-width="1.6" />
-        <text x="4" y="33" font-size="9" font-family="var(--font-mono)" fill="var(--accent-warm)">MeO</text>
+        <text x="2" y="33" font-size="8.5" font-family="var(--font-mono)" fill="var(--accent-warm)">MeO</text>
         <line x1="34" y1="60" x2="18" y2="69" stroke="var(--primary)" stroke-width="1.6" />
-        <text x="4" y="75" font-size="9" font-family="var(--font-mono)" fill="var(--accent-warm)">MeO</text>
+        <text x="2" y="75" font-size="8.5" font-family="var(--font-mono)" fill="var(--accent-warm)">MeO</text>
         <polygon points="70,40 92,34 104,50 92,66 70,60" fill="none" stroke="var(--primary)" stroke-width="2" />
         <line x1="90" y1="34" x2="94" y2="18" stroke="var(--accent-warm)" stroke-width="1.8" />
         <line x1="94" y1="35" x2="98" y2="19" stroke="var(--accent-warm)" stroke-width="1.8" />
         <text x="94" y="15" font-size="9.5" font-family="var(--font-mono)" fill="var(--accent-warm)">O</text>
-        <!-- Chiral C8 wedge (R) -->
-        <polygon points="104,50 124,46 124,54" fill="var(--primary)" />
-        <text x="94" y="80" font-size="8.5" font-family="var(--font-mono)" fill="var(--text-muted)">C8 (R)</text>
-        <text x="34" y="96" font-size="9" font-family="var(--font-mono)" fill="var(--primary)">Indanone</text>
+        <!-- Hashed wedge from C8 (104,50) to bent CH2 C10 (123,39) => (R) configuration -->
+        <line x1="107" y1="47.2" x2="108" y2="48.8" stroke="var(--primary)" stroke-width="1.6" />
+        <line x1="110.2" y1="44.8" x2="112" y2="47.4" stroke="var(--primary)" stroke-width="1.6" />
+        <line x1="113.5" y1="42.2" x2="116" y2="46" stroke="var(--primary)" stroke-width="1.6" />
+        <line x1="116.8" y1="39.5" x2="120.2" y2="44.6" stroke="var(--primary)" stroke-width="1.6" />
+        <line x1="120.1" y1="36.8" x2="124.2" y2="43.1" stroke="var(--primary)" stroke-width="1.6" />
+        <text x="91" y="81" font-size="8.5" font-family="var(--font-mono)" fill="var(--text-muted)">C8 (R)</text>
+        <text x="32" y="98" font-size="9" font-family="var(--font-mono)" fill="var(--primary)">Indanone</text>
       </g>
-      <!-- Piperidine N14+ (clickable) -->
+      <!-- Piperidine N14+ (clickable) — bent C8-C10-C11 (-CH2-) vertex at (123,39) -->
       <g class="chem-moiety-hit" data-svg-moiety="piperidine">
-        <line x1="124" y1="50" x2="146" y2="50" stroke="var(--accent-ochre)" stroke-width="2" />
-        <polygon points="146,50 162,33 184,33 200,50 184,67 162,67" fill="none" stroke="var(--accent-ochre)" stroke-width="2" />
-        <rect x="192" y="42" width="22" height="16" rx="3" fill="var(--surface-card)" />
-        <text x="194" y="53" font-size="9.5" font-weight="700" font-family="var(--font-mono)" fill="var(--accent-water)">NH⁺</text>
-        <text x="148" y="96" font-size="9" font-family="var(--font-mono)" fill="var(--accent-ochre)">Piperidine</text>
+        <line x1="123" y1="39" x2="143" y2="50" stroke="var(--accent-ochre)" stroke-width="2" />
+        <polygon points="143,50 159,33 181,33 197,50 181,67 159,67" fill="none" stroke="var(--accent-ochre)" stroke-width="2" />
+        <rect x="189" y="42" width="24" height="16" rx="3" fill="var(--surface-card)" />
+        <text x="191" y="53" font-size="9.5" font-weight="700" font-family="var(--font-mono)" fill="var(--accent-water)">NH⁺</text>
+        <text x="145" y="98" font-size="9" font-family="var(--font-mono)" fill="var(--accent-ochre)">Piperidine</text>
       </g>
-      <!-- Benzyl (clickable) -->
+      <!-- Benzyl (clickable) — clean ~120° methylene vertex at (233,59) -->
       <g class="chem-moiety-hit" data-svg-moiety="benzyl">
-        <line x1="214" y1="50" x2="236" y2="50" stroke="var(--accent-warm)" stroke-width="2" />
-        <line x1="236" y1="50" x2="252" y2="40" stroke="var(--accent-warm)" stroke-width="2" />
-        <polygon points="252,40 270,30 288,40 288,60 270,70 252,60" fill="none" stroke="var(--accent-warm)" stroke-width="2" />
-        <circle cx="270" cy="50" r="10" fill="none" stroke="var(--accent-warm)" stroke-width="1" stroke-dasharray="3 2" />
-        <text x="253" y="96" font-size="9" font-family="var(--font-mono)" fill="var(--accent-warm)">Benzyl</text>
+        <line x1="213" y1="50" x2="233" y2="59" stroke="var(--accent-warm)" stroke-width="2" />
+        <line x1="233" y1="59" x2="254" y2="50" stroke="var(--accent-warm)" stroke-width="2" />
+        <polygon points="254,40 272,30 290,40 290,60 272,70 254,60" fill="none" stroke="var(--accent-warm)" stroke-width="2" />
+        <circle cx="272" cy="50" r="10" fill="none" stroke="var(--accent-warm)" stroke-width="1" stroke-dasharray="3 2" />
+        <text x="255" y="98" font-size="9" font-family="var(--font-mono)" fill="var(--accent-warm)">Benzyl</text>
       </g>
     </svg>
   `;
@@ -171,6 +183,7 @@ async function boot(): Promise<void> {
   const structure: AcheStructureData = await structureRes.json();
   const telemetry: ScienceTelemetryData = await telemetryRes.json();
   const literature: LiteraturePaper[] = await literatureRes.json();
+  const validPmids = new Set(literature.map((p) => p.pmid));
 
   const savedTheme = (localStorage.getItem('ache-theme') as ThemeKey | null) ?? 'verde-light';
   const [initFamily, initMode] = savedTheme.split('-') as [ThemeFamily, ColorMode];
@@ -736,7 +749,7 @@ async function boot(): Promise<void> {
                 <button type="button" class="layer-toggle ${state.layers.showLigand ? 'on' : ''}" data-layer="showLigand" aria-pressed="${state.layers.showLigand}">${ex ? 'Drug' : 'Donepezil'}</button>
                 <button type="button" class="layer-toggle ${state.layers.showWaters ? 'on' : ''}" data-layer="showWaters" aria-pressed="${state.layers.showWaters}">${ex ? 'Water' : 'Waters'}</button>
                 <button type="button" class="layer-toggle ${state.layers.showInteractions ? 'on' : ''}" data-layer="showInteractions" aria-pressed="${state.layers.showInteractions}">${ex ? 'Bonds' : 'Contacts'}</button>
-                <button type="button" class="layer-toggle ${state.layers.showGorgeSurface ? 'on' : ''}" data-layer="showGorgeSurface" aria-pressed="${state.layers.showGorgeSurface}">${ex ? 'Canyon' : 'Gorge'}</button>
+                <button type="button" class="layer-toggle ${state.layers.showGorgeSurface ? 'on' : ''}" data-layer="showGorgeSurface" aria-pressed="${state.layers.showGorgeSurface}">${ex ? 'Guide' : 'Gorge Guide'}</button>
                 <button type="button" class="layer-toggle ${state.layers.showBackbone ? 'on' : ''}" data-layer="showBackbone" aria-pressed="${state.layers.showBackbone}">${ex ? 'Enzyme' : 'Ribbon'}</button>
                 <button type="button" class="layer-toggle ${state.layers.showLabels ? 'on' : ''}" data-layer="showLabels" aria-pressed="${state.layers.showLabels}">Labels</button>
                 <button type="button" class="layer-toggle ${state.layers.showDimer ? 'on' : ''}" data-layer="showDimer" aria-pressed="${state.layers.showDimer}">Dimer</button>
@@ -857,9 +870,9 @@ async function boot(): Promise<void> {
             <div class="kpi-sub">BChE ${b.humanBcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountBche})</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">pKa · BBB · t½</div>
+            <div class="kpi-label">pKa · LogD₇.₄ · t½</div>
             <div class="kpi-value">${d.pKa}</div>
-            <div class="kpi-sub">TPSA ${d.tpsa} Å² · XLogP ${d.xLogP} · ~${d.halfLifeHours}h</div>
+            <div class="kpi-sub">${escapeHtml(d.logD74Approx ? `LogD₇.₄ ~${d.logD74Approx}` : `XLogP ${d.xLogP}`)} · ~${d.halfLifeHours}h</div>
           </div>
         </div>
         <div class="chem-2d-wrap">
@@ -876,16 +889,24 @@ async function boot(): Promise<void> {
             .join('')}
         </div>
         <table class="comp-table" aria-label="Human ChEMBL comparator drugs">
-          <thead><tr><th>Drug</th><th>Human AChE IC50</th><th>Human BChE IC50</th><th>Selectivity</th><th>Mechanism</th></tr></thead>
+          <thead><tr><th>Drug</th><th>Human AChE IC50 (n)</th><th>Human BChE IC50 (n)</th><th>Selectivity</th><th>Mechanism</th></tr></thead>
           <tbody>
-            <tr><td><strong>Donepezil</strong></td><td>${b.humanAcheMedianIc50Nm} nM</td><td>${b.humanBcheMedianIc50Nm} nM</td><td>${b.selectivityFoldOverBche}× AChE</td><td>Reversible dual-site</td></tr>
+            <tr><td><strong>Donepezil</strong></td><td>${b.humanAcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountAche})</td><td>${b.humanBcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountBche})</td><td>${b.selectivityFoldOverBche ? `${Math.round(b.selectivityFoldOverBche)}× AChE` : '—'}</td><td>Reversible dual-site</td></tr>
             ${d.comparators
-              .map(
-                (c) => `<tr><td><strong>${escapeHtml(c.name)}</strong></td><td>${c.humanAcheMedianIc50Nm ?? '—'} nM</td><td>${c.humanBcheMedianIc50Nm ?? '—'} nM</td><td>${c.selectivityFoldOverBche && c.selectivityFoldOverBche >= 2 ? `${c.selectivityFoldOverBche}× AChE` : 'BChE-preferring'}</td><td>${escapeHtml(c.mechanismClass)}</td></tr>`,
-              )
+              .map((c) => {
+                const selLabel =
+                  c.humanAcheMedianIc50Nm && c.humanBcheMedianIc50Nm
+                    ? c.humanBcheMedianIc50Nm >= c.humanAcheMedianIc50Nm
+                      ? `${Math.round(c.humanBcheMedianIc50Nm / c.humanAcheMedianIc50Nm)}× AChE`
+                      : `${Math.round(c.humanAcheMedianIc50Nm / c.humanBcheMedianIc50Nm)}× BChE`
+                    : '—';
+                const covMark = c.isCovalentTimeDependent ? ' *' : '';
+                return `<tr><td><strong>${escapeHtml(c.name)}${covMark}</strong></td><td>${c.humanAcheMedianIc50Nm ?? '—'} nM (n=${c.humanAcheSampleCount})</td><td>${c.humanBcheMedianIc50Nm ?? '—'} nM (n=${c.humanBcheSampleCount})</td><td>${selLabel}</td><td>${escapeHtml(c.mechanismClass)}</td></tr>`;
+              })
               .join('')}
           </tbody>
         </table>
+        ${b.covalentCaveat ? `<p style="font-size:10px;color:var(--accent-warm);margin:5px 0 0;">* ${escapeHtml(b.covalentCaveat)}</p>` : ''}
         <p style="font-size:10.5px;color:var(--text-secondary);margin:6px 0 0;"><strong>Selectivity basis:</strong> ${escapeHtml(b.bcheSelectivityBasis)} <strong>Toxin / drug classes:</strong> ${d.inhibitorClasses.map((ic) => `${escapeHtml(ic.name)} (${escapeHtml(ic.example)})`).join(' · ')}.</p>
         <div class="attribution-bar">
           ${telemetry.attributions.map((a) => `<a href="${a.url}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>`).join(' · ')}
@@ -907,7 +928,7 @@ async function boot(): Promise<void> {
           <div class="kpi-card">
             <div class="kpi-label">Locus (${escapeHtml(g.assembly)})</div>
             <div class="kpi-value" style="font-size:13px;">${escapeHtml(g.locus)}</div>
-            <div class="kpi-sub">Strand ${g.strand > 0 ? '+' : '−'} · ${g.exonCount} exons</div>
+            <div class="kpi-sub">Strand ${g.strand > 0 ? '+' : '−'} · ${g.exonCount} exons (MANE AChE-T)</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">MANE Select</div>
@@ -915,13 +936,14 @@ async function boot(): Promise<void> {
             <div class="kpi-sub">UniProt ${escapeHtml(g.uniprotId)} · ${g.proteinLengthAa} aa</div>
           </div>
         </div>
-        <p style="font-size:10.5px;color:var(--text-secondary);margin:0 0 6px;"><strong>Numbering note:</strong> ${escapeHtml(g.numberingNote)}</p>
+        <p style="font-size:10.5px;color:var(--text-secondary);margin:0 0 6px;"><strong>Numbering note:</strong> ${escapeHtml(g.numberingNote)}${g.exonCountNote ? ` ${escapeHtml(g.exonCountNote)}` : ''}</p>
         <div class="panel-title">GTEx ${escapeHtml(g.gtexDataset)} Top Baseline Tissue Expression (Median TPM)</div>
         <div class="tpm-bars">
           ${g.topTissues
-            .map((t) => `<div class="tpm-row"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.name)}</span><div class="tpm-track"><div class="tpm-fill" style="width:${((t.medianTpm / maxTpm) * 100).toFixed(1)}%"></div></div><span class="tpm-val">${t.medianTpm.toFixed(1)} TPM</span></div>`)
+            .map((t) => `<div class="tpm-row"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.name)}${t.note ? ` <small style="color:var(--text-muted);">(${escapeHtml(t.note)})</small>` : ''}</span><div class="tpm-track"><div class="tpm-fill" style="width:${((t.medianTpm / maxTpm) * 100).toFixed(1)}%"></div></div><span class="tpm-val">${t.medianTpm.toFixed(1)} TPM</span></div>`)
             .join('')}
         </div>
+        ${g.gtexCaveat ? `<p style="font-size:10px;color:var(--text-muted);margin:6px 0 0;line-height:1.4;"><strong>Bulk RNA caveat:</strong> ${escapeHtml(g.gtexCaveat)}</p>` : ''}
         <div class="interaction-list" style="margin-top:8px;">
           ${g.isoforms
             .map((iso) => `<div class="ix-row"><div class="ix-top"><span>${escapeHtml(iso.name)}</span></div><div class="ix-type">${escapeHtml(iso.location)}</div><div style="font-size:10.5px;color:var(--text-secondary);">${escapeHtml(iso.role)}</div></div>`)
@@ -937,7 +959,7 @@ async function boot(): Promise<void> {
             (p) => `
           <div class="lit-card ${state.highlightedPmids.has(p.pmid) ? 'highlighted' : ''}" id="lit-${p.pmid}">
             <div class="lit-title">${escapeHtml(p.title)}</div>
-            <div class="lit-meta">${escapeHtml(p.authors)} · ${escapeHtml(p.journal)} (${escapeHtml(p.year)}) · PMID:${p.pmid}</div>
+            <div class="lit-meta">${escapeHtml(p.authors)} · ${escapeHtml(p.journal)} (${escapeHtml(p.year)}) · PMID:${p.pmid}${p.species ? ` · <em>${escapeHtml(p.species)}</em>` : ''}${p.studyType ? ` · ${escapeHtml(p.studyType)}` : ''}</div>
             <div class="lit-takeaway">${escapeHtml(p.keyTakeaway)}</div>
             <div class="lit-actions">
               <button type="button" class="icon-btn" style="height:24px;font-size:10.5px;padding:0 7px;" data-focus-paper="${p.pmid}">Highlight 3D</button>
@@ -1369,7 +1391,7 @@ async function boot(): Promise<void> {
         const thinkHtml = m.thinking
           ? `<details class="think-details"><summary>Reasoning trace</summary><div>${escapeHtml(m.thinking)}</div></details>`
           : '';
-        const body = renderMessageText(m.content || (m.streaming ? '…' : ''), state.docentMode);
+        const body = renderMessageText(m.content || (m.streaming ? '…' : ''), state.docentMode, validPmids);
         const sourcesHtml = m.role === 'assistant' && !m.streaming ? renderSourcesDetails(m.sources) : '';
         const footerHtml = m.role === 'assistant' && !m.streaming ? renderProvenanceFooter(m.stats) : '';
         return `<div class="chat-msg ${m.role}" data-msg-id="${m.id}">${toolsHtml}<div>${body}</div>${thinkHtml}${sourcesHtml}${footerHtml}</div>`;
@@ -1408,7 +1430,7 @@ async function boot(): Promise<void> {
     const toolsHtml = last.tools && last.tools.length > 0
       ? `<div class="tool-chips">${last.tools.map((t) => `<span class="tool-chip">⌖ ${escapeHtml(t.summary)}</span>`).join('')}</div>`
       : '';
-    el.innerHTML = `${toolsHtml}<div>${renderMessageText(last.content || '…', state.docentMode)}</div>`;
+    el.innerHTML = `${toolsHtml}<div>${renderMessageText(last.content || '…', state.docentMode, validPmids)}</div>`;
     const scroll = document.getElementById('chat-scroll');
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
     const hint = document.getElementById('chat-status-hint');
@@ -1459,58 +1481,112 @@ async function boot(): Promise<void> {
     let reply = '';
     let sources: LiteraturePaper[] = [];
 
-    if (q.includes('looking at') || q.includes('what is this') || q.includes('what am i')) {
-      goToRegion('overview');
-      tools.push({ name: 'focus_region', args: { region_id: 'overview' }, summary: 'Zoomed to 20 Å (2 nm) canyon' });
-      sources = searchLiterature(literature, '4EY7 aromatic gorge', 'overview', 2);
-      reply = "You're orbiting **acetylcholinesterase**, a fast brain enzyme with a deep **20 Å (2 nm)** canyon — roughly **50,000× thinner than a human hair**. The green molecule inside is **(R)-donepezil**, which slows breakdown of acetylcholine signaling.";
-    } else if (q.includes('cure') || q.includes('memory') || q.includes('alzheimer') || q.includes('why does donepezil')) {
-      goToRegion('overview');
-      tools.push({ name: 'focus_region', args: { region_id: 'overview' }, summary: 'Showing dual-site binding' });
-      sources = searchLiterature(literature, 'donepezil 4EY7 binding', 'overview', 2);
-      reply = "Donepezil does **not** cure Alzheimer's or halt amyloid/tau degeneration. Instead, it provides modest **symptomatic relief** by slowing acetylcholinesterase so remaining acetylcholine signals last a bit longer.";
-    } else if (q.includes('triad') || q.includes('trio') || q.includes('ser203') || q.includes('rotamer')) {
-      goToRegion('catalytic_triad');
-      tools.push({ name: 'focus_region', args: { region_id: 'catalytic_triad' }, summary: 'Flew to Catalytic Triad (19–20 Å)' });
-      sources = searchLiterature(literature, 'catalytic triad Ser203', 'catalytic_triad', 2);
-      reply = state.docentMode === 'explore'
-        ? "At the bottom sit **Serine 203**, **Histidine 447**, and **Glutamate 334** — the enzyme's chemical scissors. Normally they break down over 10,000 signals a second; in this crystal, Serine 203 is flipped slightly away toward Alanine 204."
-        : 'In PDB 4EY7 (mature numbering = UniProt P22303 − 31 aa), **Ser203.OG** is flipped **3.97 Å** from **His447.NE2** (non-productive rotamer) and instead H-bonds to **Ala204.N** (2.69 Å) and **Glu202.OE1** (2.98 Å), while **His447–Glu334** holds 2.76 Å [PMID:12197759].';
-    } else if (q.includes('water') || q.includes('droplet') || q.includes('hoh931')) {
-      goToRegion('water_bridges');
-      tools.push({ name: 'focus_region', args: { region_id: 'water_bridges' }, summary: 'Flew to Ordered Water Bridges' });
-      sources = searchLiterature(literature, 'water bridge 4EY7 donepezil', 'water_bridges', 2);
-      reply = state.docentMode === 'explore'
-        ? "Those blue dots are trapped water molecules acting like double-sided tape! **Water 931** links donepezil's positively charged nitrogen to Tyrosine 337 and Tyrosine 341 so the drug hangs on tight."
-        : 'Conserved **HOH931** bridges **E20.N14+** (3.06 Å) to **Tyr337.OH** (2.45 Å) and **Tyr341.OH** (2.84 Å); **HOH953** chelates O25 (2.84 Å) and O27 (3.30 Å) [PMID:23035744].';
-    } else if (q.includes('open') || q.includes('without') || q.includes('hide') || q.includes('apo')) {
-      const next = !state.layers.showLigand;
-      state.layers = { ...state.layers, showLigand: next };
-      scene.setLayers({ showLigand: next });
-      renderLeftRail();
-      tools.push({ name: 'set_visual_layers', args: { show_ligand: next }, summary: next ? 'Drug shown' : 'Apo canyon shown' });
-      sources = searchLiterature(literature, 'atomic structure aromatic gorge', 'aromatic_gorge', 1);
-      reply = next ? 'Restored **(R)-donepezil** inside the aromatic gorge.' : 'Hidden **(R)-donepezil** so you can inspect the open 20 Å aromatic funnel leading straight down to the catalytic triad.';
-    } else if (q.includes('compar') || q.includes('galantamine') || q.includes('rivastigmine') || q.includes('ic50')) {
+    const ixDist = (id: string, fallback = '—') => {
+      const hit = structure.interactions.find((ix) => ix.id === id);
+      return hit ? hit.distance.toFixed(2) : fallback;
+    };
+    const ixPlane = (id: string) => {
+      const hit = structure.interactions.find((ix) => ix.id === id);
+      if (!hit || hit.planeDistance === undefined) return '';
+      return `interplanar ${hit.planeDistance.toFixed(2)} Å${hit.tiltDeg !== undefined ? `, tilt ${hit.tiltDeg.toFixed(1)}°` : ''}`;
+    };
+
+    // Match explicit residue / water mentions first so Click-to-Ask works for all 21 residues & 4 waters
+    const matchedRes = structure.residues.find((r) => {
+      const idRx = new RegExp(`\\b(${r.id.toLowerCase()}|${r.label.toLowerCase()})\\b`);
+      return idRx.test(q);
+    });
+    const matchedWater = structure.waters.find((w) => q.includes(w.id.toLowerCase()));
+
+    if (q.includes('compar') || q.includes('galantamine') || q.includes('rivastigmine') || q.includes('ic50')) {
       state.dockTab = 'chemistry';
       state.dockCollapsed = false;
       renderBottomDock();
       const b = telemetry.bioactivity;
-      sources = searchLiterature(literature, 'donepezil inhibitors PAS CAS', 'pas_entrance', 2);
-      reply = `In strictly **human ChEMBL** assays, **donepezil** has median **IC50 = ${b.humanAcheMedianIc50Nm} nM** (${b.selectivityFoldOverBche}× AChE-selective vs BChE ${b.humanBcheMedianIc50Nm} nM), **galantamine** is **800 nM** (16×), and **rivastigmine** is **4,150 nM** AChE vs **37 nM** BChE (dual/BChE-preferring).`;
-    } else if (q.includes('trp286') || q.includes('trp86') || q.includes('stack')) {
+      const gal = telemetry.drug.comparators.find((c) => c.name === 'Galantamine');
+      const riv = telemetry.drug.comparators.find((c) => c.name === 'Rivastigmine');
+      sources = searchLiterature(literature, 'donepezil 4EY7 room temperature', 'overview', 2);
+      reply = `In full paginated **human ChEMBL** assays (${b.chemblVersion ?? 'ChEMBL'}): **donepezil** median **IC50 = ${b.humanAcheMedianIc50Nm ?? '—'} nM** (n=${b.sampleCountAche}; BChE ${b.humanBcheMedianIc50Nm ?? '—'} nM, n=${b.sampleCountBche}, ~${b.selectivityFoldOverBche ? Math.round(b.selectivityFoldOverBche) : '—'}× AChE-selective); **galantamine** = ${gal?.humanAcheMedianIc50Nm ?? '—'} nM (n=${gal?.humanAcheSampleCount ?? 0}); **rivastigmine** = ${riv?.humanAcheMedianIc50Nm ?? '—'} nM AChE vs ${riv?.humanBcheMedianIc50Nm ?? '—'} nM BChE (note: rivastigmine is a **time-dependent covalent carbamate** whose apparent IC50 depends on pre-incubation time, so it is best compared via kinact/Ki).`;
+    } else if (q.includes('back door') || q.includes('back-door') || q.includes('side exit')) {
+      goToRegion('back_door');
+      tools.push({ name: 'focus_region', args: { region_id: 'back_door' }, summary: 'Flew to Back-Door Region' });
+      sources = searchLiterature(literature, 'back door Trp86 snake venom', 'back_door', 2);
+      reply = state.docentMode === 'explore'
+        ? "Classic computer simulations of Torpedo ray AChE proposed a brief side-door exit near Trp84 (human Trp86). Later mutagenesis questioned whether it is required for fast turnover, though snake-venom AChE crystals later captured open and closed states."
+        : "Gilson et al. (1994, *Torpedo californica* MD) proposed a transient back door near Trp84 (= human Trp86) oriented to repel acetate [PMID:8122110], though later mutagenesis challenged its necessity. Open/closed back-door crystal states were later visualized in snake-venom AChE [PMID:28503857].";
+    } else if (q.includes('selectiv') || q.includes('bche') || q.includes('butyryl')) {
+      state.dockTab = 'chemistry';
+      state.dockCollapsed = false;
+      renderBottomDock();
+      sources = searchLiterature(literature, '4EY7 PAS Trp286', 'pas_entrance', 2);
+      reply = `${telemetry.bioactivity.bcheSelectivityBasis} (Full human ChEMBL median AChE/BChE selectivity ≈ ${telemetry.bioactivity.selectivityFoldOverBche ? Math.round(telemetry.bioactivity.selectivityFoldOverBche) : '—'}×.)`;
+    } else if (q.includes('gtex') || q.includes('tissue') || q.includes('expression') || q.includes('gene') || q.includes('isoform')) {
+      state.dockTab = 'genomics';
+      state.dockCollapsed = false;
+      renderBottomDock();
+      reply = `**${telemetry.genomics.symbol}** (${telemetry.genomics.ensemblGeneId}, ${telemetry.genomics.assembly}) encodes ${telemetry.genomics.isoforms.map((i) => i.name).join(', ')}. Open the **Genomics** tab below for GTEx ${telemetry.genomics.gtexDataset} TPMs and important bulk-RNA caveats (missing basal forebrain nuclei and erythroid precursors).`;
+    } else if (q.includes('looking at') || q.includes('what is this') || q.includes('what am i')) {
+      goToRegion('overview');
+      tools.push({ name: 'focus_region', args: { region_id: 'overview' }, summary: 'Zoomed to 20 Å (2 nm) canyon' });
+      sources = searchLiterature(literature, '4EY7 aromatic gorge', 'overview', 2);
+      reply = "You're orbiting **human acetylcholinesterase** (PDB 4EY7, truncated catalytic domain), featuring a deep **20 Å (2 nm)** canyon — roughly **50,000× thinner than a human hair**. The green molecule inside is **(R)-donepezil**, which slows breakdown of acetylcholine signaling.";
+    } else if (q.includes('triad') || q.includes('trio') || q.includes('rotamer')) {
+      goToRegion('catalytic_triad');
+      tools.push({ name: 'focus_region', args: { region_id: 'catalytic_triad' }, summary: 'Flew to Catalytic Triad (19–20 Å)' });
+      sources = searchLiterature(literature, 'catalytic triad Ser203 Glu202', 'catalytic_triad', 2);
+      reply = state.docentMode === 'explore'
+        ? "At the bottom sit **Serine 203**, **Histidine 447**, and **Glutamate 334** — the enzyme's chemical scissors. Normally each active site breaks down **~5,000–7,000** acetylcholine molecules a second; in this inhibited crystal, Serine 203 is rotated slightly away toward Alanine 204."
+        : `In PDB 4EY7 (mature numbering = UniProt P22303 − 31 aa), **Ser203.OG** is rotated **${ixDist('tr_ser203_his447', '3.97')} Å** from **His447.NE2** (non-productive rotamer) and instead contacts **Ala204.N** (${ixDist('tr_ser203_ala204', '2.69')} Å) and **Glu202.OE1** (${ixDist('tr_ser203_glu202', '2.98')} Å), while **His447–Glu334** holds ${ixDist('tr_his447_glu334', '2.76')} Å [PMID:23035744]. Mouse QM/MM studies dissect the catalytic barrier [PMID:12197759].`;
+    } else if (q.includes('without the drug') || q.includes('hide donepezil') || q.includes('hide drug') || q.includes('apo gorge') || q.includes('open canyon')) {
+      state.layers = { ...state.layers, showLigand: false };
+      scene.setLayers({ showLigand: false });
+      renderLeftRail();
+      tools.push({ name: 'set_visual_layers', args: { show_ligand: false }, summary: 'Apo canyon shown' });
+      sources = searchLiterature(literature, 'atomic structure aromatic gorge', 'aromatic_gorge', 1);
+      reply = 'Hidden **(R)-donepezil** so you can inspect the open 20 Å aromatic funnel leading straight down to the catalytic triad. Click **Drug** in the layers panel to bring it back.';
+    } else if (q.includes('show donepezil') || q.includes('show drug') || q.includes('restore drug')) {
+      state.layers = { ...state.layers, showLigand: true };
+      scene.setLayers({ showLigand: true });
+      renderLeftRail();
+      tools.push({ name: 'set_visual_layers', args: { show_ligand: true }, summary: 'Drug shown' });
+      reply = 'Restored **(R)-donepezil** inside the aromatic gorge.';
+    } else if (matchedWater) {
+      goToRegion('water_bridges');
+      tools.push({ name: 'focus_region', args: { region_id: 'water_bridges' }, summary: `Highlighted ${matchedWater.id}` });
+      sources = searchLiterature(literature, 'water bridge 4EY7 donepezil', 'water_bridges', 2);
+      reply = `**${matchedWater.id}**${matchedWater.bFactor ? ` (B = ${matchedWater.bFactor.toFixed(1)} Å²)` : ''}: ${matchedWater.note}`;
+    } else if (q.includes('water droplets') || q.includes('hoh931') || (q.includes('water') && q.includes('bridge'))) {
+      goToRegion('water_bridges');
+      tools.push({ name: 'focus_region', args: { region_id: 'water_bridges' }, summary: 'Flew to Ordered Water Bridges' });
+      sources = searchLiterature(literature, 'water bridge 4EY7 donepezil', 'water_bridges', 2);
+      reply = state.docentMode === 'explore'
+        ? "Those blue dots are conserved water molecules acting like double-sided tape! **Water 931** links donepezil's positively charged nitrogen to Tyrosine 337 and Tyrosine 341 so the drug stays anchored."
+        : `Conserved **HOH931** bridges **E20.N14+** (${ixDist('wb_n14_hoh931', '3.06')} Å) to **Tyr337.OH** (${ixDist('wb_hoh931_tyr337', '2.45')} Å) and **Tyr341.OH** (${ixDist('wb_hoh931_tyr341', '2.84')} Å); **HOH953** forms a bifurcated contact to O25 (${ixDist('wb_o25_hoh953', '2.84')} Å) and O27 (${ixDist('wb_o27_hoh953', '3.30')} Å) [PMID:23035744].`;
+    } else if (q.includes('π-stack') || q.includes('pi-stack') || q.includes('stacking') || (q.includes('trp286') && q.includes('trp86'))) {
       goToRegion('overview');
       state.hasCustomHighlight = true;
       scene.highlightResidues(['TRP286', 'TRP86', 'PHE295']);
       renderStepper();
       tools.push({ name: 'highlight_residues', args: { residues: ['TRP286', 'TRP86', 'PHE295'] }, summary: 'Highlighted Trp286, Trp86, Phe295' });
       sources = searchLiterature(literature, '4EY7 PAS CAS donepezil', 'overview', 2);
-      reply = 'Parallel π–π stacking anchors **(R)-donepezil** at both ends: **indanone ↔ Trp286** (interplanar **3.56 Å**, tilt 4.0°; centroid 4.30 Å) and **benzyl ↔ Trp86** (interplanar **3.71 Å**, tilt 14.4°; centroid 4.01 Å), plus the **Phe295.N** H-bond (2.94 Å) [PMID:23035744].';
+      reply = `π–π stacking anchors **(R)-donepezil** at both ends: **indanone ↔ Trp286** (${ixPlane('pi_indanone_trp286')}; centroid ${ixDist('pi_indanone_trp286')} Å) and **benzyl ↔ Trp86** (${ixPlane('pi_benzyl_trp86')}; centroid ${ixDist('pi_benzyl_trp86')} Å), plus the **Phe295.N** H-bond (${ixDist('hb_phe295_o24')} Å) [PMID:23035744].`;
+    } else if (matchedRes) {
+      state.hasCustomHighlight = true;
+      scene.highlightResidues([matchedRes.id]);
+      renderStepper();
+      tools.push({ name: 'highlight_residues', args: { residues: [matchedRes.id] }, summary: `Highlighted ${matchedRes.label}` });
+      sources = searchLiterature(literature, matchedRes.id, undefined, 2);
+      reply = `**${matchedRes.label}** (UniProt P22303: ${matchedRes.resn}${matchedRes.uniprotResi}): ${matchedRes.note}`;
+    } else if (q.includes('cure') || q.includes('memory') || q.includes('alzheimer') || q.includes('why does donepezil')) {
+      goToRegion('overview');
+      tools.push({ name: 'focus_region', args: { region_id: 'overview' }, summary: 'Showing dual-site binding' });
+      sources = searchLiterature(literature, 'CALM-AD agitation donepezil', 'overview', 2);
+      reply = "Donepezil does **not** cure Alzheimer's or halt amyloid/tau neurodegeneration. It provides modest **symptomatic** cognitive relief by slowing acetylcholine breakdown; large trials like CALM-AD also found no benefit over placebo for clinically significant agitation or aggression.";
     } else {
       sources = searchLiterature(literature, prompt, undefined, 2);
       reply = sources.length > 0
         ? "Great question! You're in **Instant Guide** mode — open **Upgrade Models** above to run **LFM3-1.7B** locally on WebGPU for freeform conversation, or peek at the matched papers below."
-        : "That's outside the 10-paper bundle cached in **Instant Guide** mode — open **Upgrade Models** above to run **LFM3-1.7B** locally on WebGPU for open-ended questions (no fake citations added!).";
+        : `That's outside the ${literature.length}-paper bundle cached in **Instant Guide** mode — open **Upgrade Models** above to run **LFM3-1.7B** locally on WebGPU for open-ended questions (no fake citations added!).`;
     }
 
     state.messages.push({
