@@ -996,7 +996,7 @@ export class AcheScene {
       const sel: SceneSelection = {
         kind: 'water',
         id: w.id,
-        title: w.id,
+        title: `${w.id} (Chain ${w.chain})`,
         badge: w.shell === 1 ? 'Ordered Water · 1st Shell' : 'Solvent Relay · 2nd Shell',
         note: w.note,
       };

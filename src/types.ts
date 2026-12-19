@@ -121,6 +121,7 @@ export interface LigandRecord {
 export interface WaterRecord {
   id: string;
   resi: number;
+  chain: 'A' | 'B';
   pos: Vec3;
   shell: 1 | 2;
   occupancy?: number;
@@ -166,9 +167,10 @@ export interface AcheStructureData {
     resolutionAngstrom: number;
     chain: string;
     constructNote?: string;
+    watersNote?: string;
     dimerInterfaceNote?: string;
     meanProteinBFactor?: number;
-    altLocSelectedCount?: number;
+    altLocSelectedCountChainA?: number;
     ligandId: string;
     ligandName: string;
     enantiomer: string;
@@ -297,7 +299,8 @@ export interface ScienceTelemetryData {
     assembly: string;
     locus: string;
     strand: number;
-    maneSelectTranscript: string;
+    canonicalTranscript: string;
+    transcriptNote?: string;
     proteinId: string;
     proteinLengthAa: number;
     exonCount: number;
@@ -407,10 +410,12 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  mode?: DocentMode;
   thinking?: string;
   tools?: ToolCallEvent[];
   pmids?: string[];
   sources?: LiteraturePaper[];
+  retrievedSources?: LiteraturePaper[];
   stats?: GenerationStats;
   streaming?: boolean;
 }

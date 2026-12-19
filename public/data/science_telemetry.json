@@ -16,15 +16,15 @@
     "hba": 4,
     "rotatableBonds": 6,
     "pKa": 8.9,
-    "pKaSourceNote": "Experimental potentiometric aqueous pKa \u2248 8.82\u20138.9 at 25 \u00b0C (literature/FDA chemistry data).",
+    "pKaSourceNote": "Assumed for this educational model: pKa \u2248 8.9 at 25 \u00b0C. A primary experimental source is not included in the local bundle; protonation percentages are Henderson\u2013Hasselbalch estimates, not measurements.",
     "logD74Approx": "2.5\u20132.8",
     "hbdPh74": 1,
-    "protonationAtPh74": "~96.9% protonated (piperidine NH+, HBD=1) at pH 7.4 (25 \u00b0C; Henderson\u2013Hasselbalch; ~93\u201394% at 37 \u00b0C)",
+    "protonationAtPh74": "Estimated ~96.9% protonated (piperidine NH+, HBD=1) at pH 7.4 using the assumed pKa (25 \u00b0C; Henderson\u2013Hasselbalch; ~93\u201394% at 37 \u00b0C)",
     "protonationPercentPh7425C": 96.9,
     "lipinskiRo5Pass": true,
-    "bbbNote": "Neutral descriptors (TPSA 38.8 \u00c5\u00b2, XLogP3 4.3, HBD 0) reflect the ~3% free base; at pH 7.4, LogD\u2087.\u2084 (~2.5\u20132.8) governs passive BBB partitioning alongside weak P-gp (ABCB1) efflux.",
-    "cnsMpoNote": "Lipinski Ro5 predicts oral absorption, not CNS penetration. Under Pfizer CNS MPO (Wager et al. 2010), basic pKa 8.9 and XLogP3 4.3 incur moderate desirability penalties (~4.4/6).",
-    "pkNote": "Clinical PK (FDA label): t\u00bd \u2248 70 h, ~96% plasma protein bound (unbound fraction drives target occupancy), metabolized by CYP2D6/3A4 including active metabolite 6-O-desmethyl donepezil.",
+    "bbbNote": "PubChem descriptors are calculated where available. LogD\u2087.\u2084 (~2.5\u20132.8) and BBB/P-gp statements are unvalidated estimates in this educational bundle, not clinical predictions.",
+    "cnsMpoNote": "Lipinski Ro5 predicts oral absorption, not CNS penetration. CNS MPO was not independently calculated or sourced for this bundle; the earlier ~4.4/6 estimate should not be treated as a measured value.",
+    "pkNote": "Clinical PK note (FDA label): t\u00bd \u2248 70 h, ~96% plasma protein bound, metabolized by CYP2D6/3A4 including active metabolite 6-O-desmethyl donepezil. The label was not independently re-fetched for this bundle; verify the current label before clinical use.",
     "peripheralSideEffects": "Central (CTZ nausea, insomnia, vivid dreams) and peripheral (GI, bradycardia, muscle cramps) cholinergic effects.",
     "halfLifeHours": 70,
     "symptomaticDisclaimer": "Donepezil provides modest symptomatic cognitive support in mild\u2013severe Alzheimer's disease; it does not halt underlying amyloid/tau neurodegeneration or reliably treat agitation/aggression (CALM-AD, PMID:17914039).",
@@ -52,7 +52,7 @@
         "humanBcheSampleCount": 38,
         "selectivityFoldOverBche": 11.269231,
         "mechanismClass": "Reversible competitive inhibitor (debated nAChR PAM)",
-        "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human \u03b14\u03b22/\u03b17 nAChRs was not reproduced in Kowal et al. (2018, PMID:29669164)."
+        "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human \u03b14\u03b22/\u03b17 nAChRs was not reproduced in Kowal et al. (2018; full citation metadata not bundled)."
       },
       {
         "name": "Rivastigmine",
@@ -72,7 +72,7 @@
         "humanBcheSampleCount": 30,
         "selectivityFoldOverBche": 0.169551,
         "isCovalentTimeDependent": true,
-        "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3\u00d710\u00b3 M\u207b\u00b9min\u207b\u00b9 hAChE; ~9\u00d710\u2074 M\u207b\u00b9min\u207b\u00b9 hBChE; decarbamoylation t\u00bd ~8\u201310 h, Bar-On et al. 2002, PMID:11888271).",
+        "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3\u00d710\u00b3 M\u207b\u00b9min\u207b\u00b9 hAChE; ~9\u00d710\u2074 M\u207b\u00b9min\u207b\u00b9 hBChE; decarbamoylation t\u00bd ~8\u201310 h, Bar-On et al. 2002 (full citation metadata not bundled)).",
         "mechanismClass": "Pseudo-irreversible carbamate (time-dependent)",
         "note": "Carbamoylates Ser203; dual BChE inhibition has not shown consistent clinical superiority over donepezil in head-to-head RCTs."
       }
@@ -126,8 +126,8 @@
     "rawCountAche": 158,
     "sampleCountBche": 59,
     "rawCountBche": 92,
-    "dedupNote": "Full paginated ChEMBL_37 query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. Note pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
-    "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE (~200 \u00c5\u00b3 wider gorge) is primarily driven by loss of aromatic PAS & mid-gorge anchors in BChE: Trp286\u2192Ala277 (eliminates indanone \u03c0\u2013\u03c0 stack), Tyr337\u2192Ala328 (eliminates N14+ cation\u2013\u03c0 & HOH931 bridge), Tyr124\u2192Gln119, and Tyr72\u2192Asn68. Acyl-pocket substitutions (Phe295/297\u2192Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
+    "dedupNote": "Full paginated ChEMBL_37 query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. This can also collapse independent studies reporting the same value, biasing medians toward repeated values; these are not meta-analytic estimates. Pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
+    "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE is primarily associated with loss of aromatic PAS & mid-gorge anchors in BChE: Trp286\u2192Ala277 (eliminates indanone \u03c0\u2013\u03c0 stack), Tyr337\u2192Ala328 (eliminates N14+ cation\u2013\u03c0 & HOH931 bridge), Tyr124\u2192Gln119, and Tyr72\u2192Asn68. BChE residue numbers use mature numbering (UniProt P06276 \u2212 28). Acyl-pocket substitutions (Phe295/297\u2192Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
     "covalentCaveat": "Rivastigmine is a time-dependent covalent carbamate; apparent IC50 values vary dramatically with pre-incubation time and cannot be directly equated to reversible equilibrium binding constants (use kinact/Ki).",
     "assays": [
       {
@@ -170,11 +170,12 @@
     "assembly": "GRCh38",
     "locus": "chr7:100889993-100897022",
     "strand": -1,
-    "maneSelectTranscript": "ENST00000241069.11",
+    "canonicalTranscript": "ENST00000241069.11",
+    "transcriptNote": "Ensembl canonical transcript; MANE Select status was not independently verified from the local record.",
     "proteinId": "ENSP00000241069",
     "proteinLengthAa": 614,
     "exonCount": 5,
-    "exonCountNote": "5 exons belongs specifically to MANE Select transcript ENST00000241069.11 (614-aa AChE-T); the full ACHE gene spans 6 classical exons (including alternative exon 5 for 617-aa AChE-H).",
+    "exonCountNote": "5 exons belongs specifically to Ensembl canonical transcript ENST00000241069.11 (614-aa AChE-T); the full ACHE gene spans 6 classical exons (including alternative exon 5 for 617-aa AChE-H).",
     "uniprotId": "P22303",
     "numberingNote": "UniProt P22303 counts the 31-aa signal peptide: PDB 4EY7 Ser203 = P22303 Ser234 (Torpedo Ser200).",
     "isoforms": [
@@ -196,7 +197,7 @@
     ],
     "gtexDataset": "gtex_v10",
     "gtexGencodeId": "ENSG00000087085.16",
-    "gtexCaveat": "Bulk RNA caveat: GTEx does NOT sample basal forebrain cholinergic nuclei (e.g., nucleus basalis of Meynert lost in AD) or bone marrow erythroid precursors (explaining absent Whole Blood RBC AChE-H). High cerebellum TPM reflects dense granule-neuron packing; Brain_Cerebellum and Brain_Cerebellar_Hemisphere are duplicate sampling protocols of UBERON:0002037. GTEx aggregates all isoforms and misses PRiMA/ColQ synaptic protein anchoring. Note GENCODE release coordinates may differ slightly between GTEx v10 (v39) and current Ensembl.",
+    "gtexCaveat": "Bulk RNA caveat: GTEx does NOT sample basal forebrain cholinergic nuclei (e.g., nucleus basalis of Meynert lost in AD) or bone marrow erythroid precursors (explaining absent Whole Blood RBC AChE-H). Cerebellum TPM values are bulk-tissue measurements and should not be interpreted as cell-type-specific expression. Brain_Cerebellum and Brain_Cerebellar_Hemisphere share UBERON:0002037. GTEx aggregates all isoforms and misses PRiMA/ColQ synaptic protein anchoring. Note GENCODE release coordinates may differ slightly between GTEx v10 (v39) and current Ensembl.",
     "topTissues": [
       {
         "id": "Brain_Hypothalamus",

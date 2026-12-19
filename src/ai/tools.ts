@@ -169,14 +169,14 @@ export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendl
     friendlyTitle: 'The Narrow Squeeze',
     friendlyTagline: 'Positively charged ring locks in',
     narration:
-      'In the 4EY7 crystal, donepezil’s middle nitrogen carries a positive charge at body pH, creating a face-on cation-pi attraction with tyrosine 337; phenylalanine 338 forms the opposite wall.',
+      'In the 4EY7 crystal, donepezil’s middle nitrogen is estimated to be mostly protonated at body pH using an assumed pKa, creating a face-on cation-pi attraction with tyrosine 337; phenylalanine 338 forms the opposite wall.',
     pmids: ['23035744'],
   },
   water_bridges: {
     friendlyTitle: 'Conserved Water Bridges',
     friendlyTagline: 'Two ordered droplets locking the drug in',
     narration:
-      'This is one of the neatest details in the crystal structure. Water 931 acts like molecular double-sided tape, bridging donepezil’s charged nitrogen directly to tyrosine 337 and tyrosine 341 so the drug stays anchored.',
+      'In the 4EY7 model, water 931 appears to link donepezil’s predominantly protonated nitrogen to tyrosine 337 and tyrosine 341. The shortest contact is unusually tight for this crystal resolution, so treat it as a tentative structural contact rather than proof of a hydrogen bond.',
   },
   acyl_pocket: {
     friendlyTitle: 'The Lock & Latch',
@@ -475,7 +475,6 @@ const STOP_WORDS = new Set([
   'cell', 'cells', 'protein', 'proteins', 'effect', 'effects', 'activity', 'using', 'based',
   'shows', 'used', 'form', 'forms', 'type', 'types', 'like', 'very', 'more', 'most', 'some',
   'also', 'only', 'just', 'over', 'under', 'between', 'through', 'during', 'after', 'before',
-  'sat', 'mat', 'water', 'boil', 'altitude', 'inhibit', 'inhibits', 'quantum', 'computing',
 ]);
 
 /**
@@ -598,7 +597,8 @@ export function buildScienceSlice(
         ensembl_id: telemetry.genomics.ensemblGeneId,
         assembly: telemetry.genomics.assembly,
         locus: telemetry.genomics.locus,
-        mane_select: telemetry.genomics.maneSelectTranscript,
+        canonical_transcript: telemetry.genomics.canonicalTranscript,
+        transcript_note: telemetry.genomics.transcriptNote,
         uniprot_id: telemetry.genomics.uniprotId,
         numbering_note: telemetry.genomics.numberingNote,
         isoforms: telemetry.genomics.isoforms,

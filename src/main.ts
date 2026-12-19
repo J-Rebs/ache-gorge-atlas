@@ -1,6 +1,6 @@
 import './styles/theme.css';
 import { AcheScene } from './scene/AcheScene.ts';
-import { LfmClient } from './ai/client.ts';
+import { LfmClient, partitionCitationSources } from './ai/client.ts';
 import {
   EXPLORE_STARTER_PROMPTS,
   LAB_STARTER_PROMPTS,
@@ -118,7 +118,7 @@ function renderDonepezilSvg(): string {
   return `
     <svg class="chem-2d-svg" viewBox="0 0 326 112" role="img" aria-label="2D chemical schematic of (R)-donepezil with hashed C8-C10 bond showing correct R stereochemistry and bent methylene linkers">
       <!-- Indanone (clickable) -->
-      <g class="chem-moiety-hit" data-svg-moiety="indanone">
+      <g class="chem-moiety-hit" data-svg-moiety="indanone" role="button" tabindex="0" aria-label="Highlight indanone">
         <polygon points="34,40 52,30 70,40 70,60 52,70 34,60" fill="none" stroke="var(--primary)" stroke-width="2" />
         <circle cx="52" cy="50" r="10" fill="none" stroke="var(--primary)" stroke-width="1" stroke-dasharray="3 2" />
         <line x1="34" y1="40" x2="18" y2="31" stroke="var(--primary)" stroke-width="1.6" />
@@ -139,7 +139,7 @@ function renderDonepezilSvg(): string {
         <text x="32" y="98" font-size="9" font-family="var(--font-mono)" fill="var(--primary)">Indanone</text>
       </g>
       <!-- Piperidine N14+ (clickable) — bent C8-C10-C11 (-CH2-) vertex at (123,39) -->
-      <g class="chem-moiety-hit" data-svg-moiety="piperidine">
+      <g class="chem-moiety-hit" data-svg-moiety="piperidine" role="button" tabindex="0" aria-label="Highlight piperidine">
         <line x1="123" y1="39" x2="143" y2="50" stroke="var(--accent-ochre)" stroke-width="2" />
         <polygon points="143,50 159,33 181,33 197,50 181,67 159,67" fill="none" stroke="var(--accent-ochre)" stroke-width="2" />
         <rect x="189" y="42" width="24" height="16" rx="3" fill="var(--surface-card)" />
@@ -147,7 +147,7 @@ function renderDonepezilSvg(): string {
         <text x="145" y="98" font-size="9" font-family="var(--font-mono)" fill="var(--accent-ochre)">Piperidine</text>
       </g>
       <!-- Benzyl (clickable) — methylene vertex at (233,63), attached to the ring vertex (254,60) -->
-      <g class="chem-moiety-hit" data-svg-moiety="benzyl">
+      <g class="chem-moiety-hit" data-svg-moiety="benzyl" role="button" tabindex="0" aria-label="Highlight benzyl">
         <line x1="213" y1="50" x2="233" y2="63" stroke="var(--accent-warm)" stroke-width="2" />
         <line x1="233" y1="63" x2="254" y2="60" stroke="var(--accent-warm)" stroke-width="2" />
         <polygon points="254,40 272,30 290,40 290,60 272,70 254,60" fill="none" stroke="var(--accent-warm)" stroke-width="2" />
@@ -241,9 +241,10 @@ async function boot(): Promise<void> {
       {
         id: 'welcome',
         role: 'assistant',
+        mode: 'explore',
         content:
-          "Welcome! You're looking at a real 3D model of a brain enzyme (**acetylcholinesterase**) and the Alzheimer's drug **donepezil** parked inside its 2 nm canyon. Press **Story** for a guided audio tour or ask anything below — everything works instantly right now. *(Donepezil gives modest symptomatic relief; it doesn't cure or halt Alzheimer's.)*",
-        sources: literature.slice(0, 2),
+          "Welcome! You're looking at a real 3D model of a brain enzyme (**acetylcholinesterase**) and the Alzheimer's drug **donepezil** parked inside its 2 nm canyon. Press **Story** for a guided tour or ask a question below. Instant Guide uses the local paper bundle; optional local AI models can be loaded separately. *(Donepezil gives modest symptomatic relief; it doesn't cure or halt Alzheimer's.)*",
+        retrievedSources: literature.slice(0, 2),
         stats: { modelLabel: 'Instant Guide', source: 'instant' },
       },
     ],
@@ -317,6 +318,23 @@ async function boot(): Promise<void> {
     shellEl.setAttribute('data-right-collapsed', String(state.rightCollapsed));
   }
 
+  function openCitation(pmid: string): void {
+    if (!literature.some((paper) => paper.pmid === pmid)) return;
+    state.highlightedPmids = new Set([pmid]);
+    state.dockTab = 'literature';
+    state.dockCollapsed = false;
+    const isMobile = window.matchMedia('(max-width: 820px)').matches;
+    if (isMobile) {
+      state.mobileSheet = 'data';
+      shellEl.setAttribute('data-mobile-sheet', 'data');
+    }
+    renderBottomDock();
+    if (isMobile) renderMobileNav();
+    window.setTimeout(() => {
+      document.getElementById(`lit-${pmid}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 0);
+  }
+
   const scene = new AcheScene(stageEl, labelLayer, structure, currentTheme(), {
     onSelect: (sel) => {
       state.selection = sel;
@@ -359,6 +377,22 @@ async function boot(): Promise<void> {
     goToRegion(region.id);
     const story = PLAIN_REGION_STORY[region.id];
     const line = state.docentMode === 'explore' && story ? story.narration : region.summary;
+    const storySources = (story?.pmids ?? [])
+      .map((pmid) => literature.find((paper) => paper.pmid === pmid))
+      .filter((paper): paper is LiteraturePaper => Boolean(paper));
+    const storyMessage: ChatMessage = {
+      id: `story_${region.id}`,
+      role: 'assistant',
+      mode: state.docentMode,
+      content: line,
+      pmids: story?.pmids,
+      sources: storySources,
+      retrievedSources: [],
+    };
+    const existingStory = state.messages.find((message) => message.id === storyMessage.id);
+    if (existingStory) Object.assign(existingStory, storyMessage);
+    else state.messages.push(storyMessage);
+    renderChatMessages();
     const onFinished = () => {
       if (!state.storyPlaying) return;
       storyTimer = window.setTimeout(() => advanceStoryStop(idx + 1), 650);
@@ -441,14 +475,15 @@ async function boot(): Promise<void> {
       if (last && last.streaming) last.tools = [...(last.tools ?? []), ev];
       updateStreamingBubble();
     },
-    onDone: ({ content, thinking, pmids, sources, stats }) => {
+    onDone: ({ content, thinking, pmids, sources, retrievedSources, stats }) => {
       const last = state.messages[state.messages.length - 1];
       if (last && last.streaming) {
         last.streaming = false;
-        last.content = content || 'Done! Take a look at the updated 3D view.';
+        last.content = content || 'No response text was returned. Try again, or use Instant Guide for a local-bundle answer.';
         last.thinking = thinking || undefined;
         last.pmids = pmids;
         last.sources = sources;
+        last.retrievedSources = retrievedSources;
         last.stats = stats;
       }
       state.lastStats = stats;
@@ -501,8 +536,7 @@ async function boot(): Promise<void> {
       renderLeftRail();
       renderLegend();
     },
-    onLiteratureHit: (papers) => {
-      state.highlightedPmids = new Set(papers.map((p) => p.pmid));
+    onLiteratureHit: (_papers) => {
       if (!state.dockCollapsed) {
         state.dockTab = 'literature';
         renderBottomDock();
@@ -659,7 +693,7 @@ async function boot(): Promise<void> {
     const story = PLAIN_REGION_STORY[region.id];
     const title = state.docentMode === 'explore' && story ? story.friendlyTitle : region.title;
     const citationButtons = story?.pmids?.length
-      ? `<span style="display:inline-flex;gap:4px;margin-left:6px;">${story.pmids.map((pmid) => `<button type="button" class="pmid-inline" data-story-pmid="${pmid}" aria-label="Open PMID:${pmid}">PMID:${pmid}</button>`).join('')}</span>`
+      ? `<span class="stepper-citations">${story.pmids.map((pmid, index) => `<button type="button" class="pmid-inline" data-story-pmid="${pmid}" aria-label="Open source PMID:${pmid}">${state.docentMode === 'explore' ? `Source ${index + 1}` : `PMID:${pmid}`}</button>`).join('')}</span>`
       : '';
 
     stepperEl.innerHTML = `
@@ -668,7 +702,7 @@ async function boot(): Promise<void> {
       </button>
       <div class="stepper-info">
         <span class="stepper-step">Stop ${idx + 1}/${structure.regions.length} · ${escapeHtml(region.depthAngstrom)}</span>
-        <span class="stepper-title">${escapeHtml(title)}${citationButtons}</span>
+        <span class="stepper-title">${escapeHtml(title)}</span>${citationButtons}
       </div>
       <button type="button" class="stepper-btn" id="btn-step-next" aria-label="Next stop">
         <span class="material-symbols-outlined">chevron_right</span>
@@ -699,14 +733,7 @@ async function boot(): Promise<void> {
     });
     document.getElementById('btn-play-story')?.addEventListener('click', toggleStory);
     stepperEl.querySelectorAll<HTMLButtonElement>('[data-story-pmid]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pmid = btn.dataset.storyPmid!;
-        state.highlightedPmids = new Set([pmid]);
-        state.dockTab = 'literature';
-        state.dockCollapsed = false;
-        renderBottomDock();
-        document.getElementById(`lit-${pmid}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
+      btn.addEventListener('click', () => openCitation(btn.dataset.storyPmid!));
     });
     document.getElementById('btn-clear-hl')?.addEventListener('click', () => goToRegion(state.activeRegionId));
     document.getElementById('btn-zoom-in')?.addEventListener('click', () => scene.zoomBy(0.76));
@@ -883,7 +910,7 @@ async function boot(): Promise<void> {
             <div class="kpi-sub">BChE ${b.humanBcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountBche})</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">pKa · LogD₇.₄ · t½</div>
+            <div class="kpi-label">pKa (assumed) · LogD₇.₄ · t½</div>
             <div class="kpi-value">${d.pKa}</div>
             <div class="kpi-sub">${escapeHtml(d.logD74Approx ? `LogD₇.₄ ~${d.logD74Approx}` : `XLogP ${d.xLogP}`)} · ~${d.halfLifeHours}h</div>
           </div>
@@ -893,6 +920,7 @@ async function boot(): Promise<void> {
           <div style="flex:1;min-width:190px;font-size:11px;color:var(--text-secondary);line-height:1.4;">
             <strong>${escapeHtml(d.enantiomer)}</strong> (clinical: ${escapeHtml(d.clinicalForm)}).<br/>
             ${escapeHtml(d.protonationAtPh74)}.<br/>
+            <strong>pKa caveat:</strong> ${escapeHtml(d.pKaSourceNote ?? '')}<br/>
             <strong>BBB &amp; safety:</strong> ${escapeHtml(d.bbbNote)} ${escapeHtml(d.peripheralSideEffects)}
           </div>
         </div>
@@ -941,15 +969,15 @@ async function boot(): Promise<void> {
           <div class="kpi-card">
             <div class="kpi-label">Locus (${escapeHtml(g.assembly)})</div>
             <div class="kpi-value" style="font-size:13px;">${escapeHtml(g.locus)}</div>
-            <div class="kpi-sub">Strand ${g.strand > 0 ? '+' : '−'} · ${g.exonCount} exons (MANE AChE-T)</div>
+            <div class="kpi-sub">Strand ${g.strand > 0 ? '+' : '−'} · ${g.exonCount} exons (canonical AChE-T)</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">MANE Select</div>
-            <div class="kpi-value" style="font-size:13px;">${escapeHtml(g.maneSelectTranscript)}</div>
+            <div class="kpi-label">Ensembl canonical transcript</div>
+            <div class="kpi-value" style="font-size:13px;">${escapeHtml(g.canonicalTranscript)}</div>
             <div class="kpi-sub">UniProt ${escapeHtml(g.uniprotId)} · ${g.proteinLengthAa} aa</div>
           </div>
         </div>
-        <p style="font-size:10.5px;color:var(--text-secondary);margin:0 0 6px;"><strong>Numbering note:</strong> ${escapeHtml(g.numberingNote)}${g.exonCountNote ? ` ${escapeHtml(g.exonCountNote)}` : ''}</p>
+        <p style="font-size:10.5px;color:var(--text-secondary);margin:0 0 6px;"><strong>Numbering note:</strong> ${escapeHtml(g.numberingNote)}${g.exonCountNote ? ` ${escapeHtml(g.exonCountNote)}` : ''}${g.transcriptNote ? ` ${escapeHtml(g.transcriptNote)}` : ''}</p>
         <div class="panel-title">GTEx ${escapeHtml(g.gtexDataset)} Top Baseline Tissue Expression (Median TPM)</div>
         <div class="tpm-bars">
           ${g.topTissues
@@ -999,16 +1027,16 @@ async function boot(): Promise<void> {
       bottomDockEl.innerHTML = `
         <div class="dock-tabs-bar">
           <div class="dock-tabs" role="tablist" aria-label="Scientific data tabs">
-            <button type="button" role="tab" aria-selected="${state.dockTab === 'interactions' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'interactions' && !state.dockCollapsed ? 'active' : ''}" data-tab="interactions">
+            <button type="button" role="tab" id="dock-tab-interactions" aria-controls="dock-panel" tabindex="${state.dockTab === 'interactions' && !state.dockCollapsed ? '0' : '-1'}" aria-selected="${state.dockTab === 'interactions' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'interactions' && !state.dockCollapsed ? 'active' : ''}" data-tab="interactions">
               <span class="material-symbols-outlined">hub</span>Interactions
             </button>
-            <button type="button" role="tab" aria-selected="${state.dockTab === 'chemistry' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'chemistry' && !state.dockCollapsed ? 'active' : ''}" data-tab="chemistry">
+            <button type="button" role="tab" id="dock-tab-chemistry" aria-controls="dock-panel" tabindex="${state.dockTab === 'chemistry' && !state.dockCollapsed ? '0' : '-1'}" aria-selected="${state.dockTab === 'chemistry' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'chemistry' && !state.dockCollapsed ? 'active' : ''}" data-tab="chemistry">
               <span class="material-symbols-outlined">science</span>Chemistry
             </button>
-            <button type="button" role="tab" aria-selected="${state.dockTab === 'genomics' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'genomics' && !state.dockCollapsed ? 'active' : ''}" data-tab="genomics">
+            <button type="button" role="tab" id="dock-tab-genomics" aria-controls="dock-panel" tabindex="${state.dockTab === 'genomics' && !state.dockCollapsed ? '0' : '-1'}" aria-selected="${state.dockTab === 'genomics' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'genomics' && !state.dockCollapsed ? 'active' : ''}" data-tab="genomics">
               <span class="material-symbols-outlined">genetics</span>Genomics
             </button>
-            <button type="button" role="tab" aria-selected="${state.dockTab === 'literature' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'literature' && !state.dockCollapsed ? 'active' : ''}" data-tab="literature">
+            <button type="button" role="tab" id="dock-tab-literature" aria-controls="dock-panel" tabindex="${state.dockTab === 'literature' && !state.dockCollapsed ? '0' : '-1'}" aria-selected="${state.dockTab === 'literature' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'literature' && !state.dockCollapsed ? 'active' : ''}" data-tab="literature">
               <span class="material-symbols-outlined">menu_book</span>Sources (${literature.length})
             </button>
           </div>
@@ -1016,7 +1044,7 @@ async function boot(): Promise<void> {
             <span class="material-symbols-outlined">${state.dockCollapsed ? 'expand_less' : 'expand_more'}</span>
           </button>
         </div>
-        <div class="dock-content" role="tabpanel">${renderDockBody()}</div>
+        <div class="dock-content" id="dock-panel" role="tabpanel" aria-labelledby="dock-tab-${state.dockTab}">${renderDockBody()}</div>
       `;
 
       document.getElementById('btn-toggle-dock')?.addEventListener('click', () => {
@@ -1030,7 +1058,8 @@ async function boot(): Promise<void> {
         renderBottomDock();
       });
 
-      bottomDockEl.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
+      const dockTabs = Array.from(bottomDockEl.querySelectorAll<HTMLButtonElement>('[data-tab]'));
+      dockTabs.forEach((btn, index) => {
         btn.addEventListener('click', () => {
           const nextTab = btn.dataset.tab as DockTab;
           if (!state.dockCollapsed && state.dockTab === nextTab && !window.matchMedia('(max-width: 820px)').matches) {
@@ -1040,6 +1069,17 @@ async function boot(): Promise<void> {
             state.dockCollapsed = false;
           }
           renderBottomDock();
+        });
+        btn.addEventListener('keydown', (event) => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          const nextIndex = event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? dockTabs.length - 1
+              : (index + (event.key === 'ArrowRight' ? 1 : -1) + dockTabs.length) % dockTabs.length;
+          dockTabs[nextIndex].focus();
+          dockTabs[nextIndex].click();
         });
       });
 
@@ -1053,7 +1093,13 @@ async function boot(): Promise<void> {
         btn.addEventListener('click', () => handleMoietyClick(btn.dataset.moiety as 'indanone' | 'piperidine' | 'benzyl'));
       });
       bottomDockEl.querySelectorAll<SVGGElement>('[data-svg-moiety]').forEach((g) => {
-        g.addEventListener('click', () => handleMoietyClick(g.dataset.svgMoiety as 'indanone' | 'piperidine' | 'benzyl'));
+        const activate = () => handleMoietyClick(g.dataset.svgMoiety as 'indanone' | 'piperidine' | 'benzyl');
+        g.addEventListener('click', activate);
+        g.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          activate();
+        });
       });
 
       bottomDockEl.querySelectorAll<HTMLButtonElement>('[data-focus-paper]').forEach((btn) => {
@@ -1077,7 +1123,7 @@ async function boot(): Promise<void> {
     docentDrawerEl.innerHTML = `
       <div class="docent-header" id="docent-header"></div>
       <div class="docent-body">
-        <div class="mode-switch" id="mode-switch" role="tablist" aria-label="Explanation style"></div>
+        <div class="mode-switch" id="mode-switch" role="group" aria-label="Explanation style"></div>
         <div id="upgrade-slot"></div>
         <div class="voice-bar" id="voice-bar"></div>
         <div class="starter-chips" id="starter-chips"></div>
@@ -1128,10 +1174,10 @@ async function boot(): Promise<void> {
     const el = document.getElementById('mode-switch');
     if (!el) return;
     el.innerHTML = `
-      <button type="button" role="tab" aria-selected="${state.docentMode === 'explore'}" class="mode-btn ${state.docentMode === 'explore' ? 'active' : ''}" data-mode="explore">
+      <button type="button" aria-pressed="${state.docentMode === 'explore'}" class="mode-btn ${state.docentMode === 'explore' ? 'active' : ''}" data-mode="explore">
         <span class="material-symbols-outlined" style="font-size:15px;">auto_stories</span>Explore
       </button>
-      <button type="button" role="tab" aria-selected="${state.docentMode === 'lab'}" class="mode-btn ${state.docentMode === 'lab' ? 'active' : ''}" data-mode="lab">
+      <button type="button" aria-pressed="${state.docentMode === 'lab'}" class="mode-btn ${state.docentMode === 'lab' ? 'active' : ''}" data-mode="lab">
         <span class="material-symbols-outlined" style="font-size:15px;">biotech</span>Lab Controls
       </button>
     `;
@@ -1359,26 +1405,29 @@ async function boot(): Promise<void> {
     });
   }
 
-  function renderSourcesDetails(sources: LiteraturePaper[] | undefined): string {
-    if (!sources || sources.length === 0) return '';
+  function renderSourcesDetails(citedSources: LiteraturePaper[] | undefined, retrievedSources: LiteraturePaper[] | undefined): string {
+    const cited = citedSources ?? [];
+    const retrieved = retrievedSources ?? [];
+    if (cited.length === 0 && retrieved.length === 0) return '';
+    const entries = [
+      ...cited.map((paper) => ({ paper, isCited: true })),
+      ...retrieved.map((paper) => ({ paper, isCited: false })),
+    ];
     return `
       <details class="sources-details">
-        <summary>Sources &amp; Citations (${sources.length})</summary>
+        <summary>Sources &amp; Citations (${cited.length}) · Retrieved (${retrieved.length})</summary>
         <div class="source-mini-list">
-          ${sources
-            .map(
-              (p) => `
+          ${entries.map(({ paper, isCited }) => `
             <div class="source-mini-card">
-              <strong style="font-size:11px;line-height:1.25;">${escapeHtml(p.title)}</strong>
-              <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">${escapeHtml(p.journal)} (${escapeHtml(p.year)}) · PMID:${p.pmid}</span>
+              <strong style="font-size:11px;line-height:1.25;">${escapeHtml(paper.title)}</strong>
+              <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">${escapeHtml(paper.journal)} (${escapeHtml(paper.year)}) · PMID:${paper.pmid}</span>
+              <span style="font-size:10px;color:var(--text-secondary);">${isCited ? 'Cited in answer' : 'Retrieved, not cited'}</span>
               <div style="display:flex;gap:8px;align-items:center;margin-top:2px;">
-                <button type="button" class="voice-chip" style="height:21px;font-size:9.5px;" data-src-hl="${p.pmid}">Highlight 3D</button>
-                <a class="lit-link" href="${p.url}" target="_blank" rel="noopener">PubMed ↗</a>
+                <button type="button" class="voice-chip" style="height:21px;font-size:9.5px;" data-src-hl="${paper.pmid}">Highlight 3D</button>
+                <a class="lit-link" href="${paper.url}" target="_blank" rel="noopener">PubMed ↗</a>
               </div>
             </div>
-          `,
-            )
-            .join('')}
+          `).join('')}
         </div>
       </details>
     `;
@@ -1390,7 +1439,7 @@ async function boot(): Promise<void> {
       const speed = stats.tokPerSec ? ` · ${stats.tokPerSec} tok/s` : '';
       return `<div class="msg-footer"><span class="provenance-badge lfm">⚡ ${escapeHtml(stats.modelLabel)} · WebGPU${escapeHtml(speed)}</span></div>`;
     }
-    return `<div class="msg-footer"><span class="provenance-badge">Instant Guide · Upgrade above for local AI</span></div>`;
+    return `<div class="msg-footer"><span class="provenance-badge">Instant Guide · local bundle</span></div>`;
   }
 
   function renderChatMessages(): void {
@@ -1404,22 +1453,19 @@ async function boot(): Promise<void> {
         const thinkHtml = m.thinking
           ? `<details class="think-details"><summary>Reasoning trace</summary><div>${escapeHtml(m.thinking)}</div></details>`
           : '';
-        const body = renderMessageText(m.content || (m.streaming ? '…' : ''), state.docentMode, validPmids);
-        const sourcesHtml = m.role === 'assistant' && !m.streaming ? renderSourcesDetails(m.sources) : '';
+        const messageMode = m.mode ?? state.docentMode;
+        const body = renderMessageText(m.content || (m.streaming ? '…' : ''), messageMode, validPmids);
+        const sourcesHtml = m.role === 'assistant' && !m.streaming ? renderSourcesDetails(m.sources, m.retrievedSources) : '';
         const footerHtml = m.role === 'assistant' && !m.streaming ? renderProvenanceFooter(m.stats) : '';
         return `<div class="chat-msg ${m.role}" data-msg-id="${m.id}">${toolsHtml}<div>${body}</div>${thinkHtml}${sourcesHtml}${footerHtml}</div>`;
       })
       .join('');
+    const streaming = state.messages.some((message) => message.streaming);
+    scroll.setAttribute('aria-live', streaming ? 'off' : 'polite');
+    scroll.setAttribute('aria-busy', String(streaming));
 
     scroll.querySelectorAll<HTMLButtonElement>('[data-pmid]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pmid = btn.dataset.pmid!;
-        state.highlightedPmids = new Set([pmid]);
-        state.dockTab = 'literature';
-        state.dockCollapsed = false;
-        renderBottomDock();
-        document.getElementById(`lit-${pmid}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
+      btn.addEventListener('click', () => openCitation(btn.dataset.pmid!));
     });
 
     scroll.querySelectorAll<HTMLButtonElement>('[data-src-hl]').forEach((btn) => {
@@ -1443,7 +1489,7 @@ async function boot(): Promise<void> {
     const toolsHtml = last.tools && last.tools.length > 0
       ? `<div class="tool-chips">${last.tools.map((t) => `<span class="tool-chip">⌖ ${escapeHtml(t.summary)}</span>`).join('')}</div>`
       : '';
-    el.innerHTML = `${toolsHtml}<div>${renderMessageText(last.content || '…', state.docentMode, validPmids)}</div>`;
+    el.innerHTML = `${toolsHtml}<div>${renderMessageText(last.content || '…', last.mode ?? state.docentMode, validPmids)}</div>`;
     const scroll = document.getElementById('chat-scroll');
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
     const hint = document.getElementById('chat-status-hint');
@@ -1477,9 +1523,9 @@ async function boot(): Promise<void> {
       activeVoiceStreamText = '';
       suppressedToolRounds.clear();
       voice.resetStream();
-      state.messages.push({ id: `u_${Date.now()}`, role: 'user', content: text });
-      const history = state.messages.filter((m) => m.id !== 'welcome').map((m) => ({ role: m.role, content: m.content }));
-      state.messages.push({ id: `a_${Date.now() + 1}`, role: 'assistant', content: '', streaming: true, tools: [] });
+      state.messages.push({ id: `u_${Date.now()}`, role: 'user', mode: state.docentMode, content: text });
+      const history = state.messages.filter((m) => m.id !== 'welcome' && !m.id.startsWith('story_')).map((m) => ({ role: m.role, content: m.content }));
+      state.messages.push({ id: `a_${Date.now() + 1}`, role: 'assistant', mode: state.docentMode, content: '', streaming: true, tools: [] });
       renderChatMessages();
       lfm.sendMessage(history, state.docentMode, state.enableThinking);
       return;
@@ -1489,7 +1535,7 @@ async function boot(): Promise<void> {
 
   function runInstantGuide(prompt: string): void {
     const q = prompt.toLowerCase();
-    state.messages.push({ id: `u_${Date.now()}`, role: 'user', content: prompt });
+    state.messages.push({ id: `u_${Date.now()}`, role: 'user', mode: state.docentMode, content: prompt });
     const tools: ToolCallEvent[] = [];
     let reply = '';
     let sources: LiteraturePaper[] = [];
@@ -1601,16 +1647,20 @@ async function boot(): Promise<void> {
     } else {
       sources = searchLiterature(literature, prompt, undefined, 2);
       reply = sources.length > 0
-        ? "Great question! You're in **Instant Guide** mode — open **Upgrade Models** above to run **LFM3-1.7B** locally on WebGPU for freeform conversation, or peek at the matched papers below."
-        : `That's outside the ${literature.length}-paper bundle cached in **Instant Guide** mode — open **Upgrade Models** above to run **LFM3-1.7B** locally on WebGPU for open-ended questions (no fake citations added!).`;
+        ? `I found **${sources.length}** matching paper${sources.length === 1 ? '' : 's'} in the local bundle. Open **Sources** below to review them; load an optional local model if you want a synthesized freeform answer.`
+        : `I couldn't find a matching paper in the ${literature.length}-paper local bundle. Try a more specific AChE or donepezil question, or load an optional local model for open-ended questions. No citation has been invented.`;
     }
 
+    const citationPartition = partitionCitationSources(reply, literature, sources);
     state.messages.push({
       id: `a_${Date.now() + 1}`,
       role: 'assistant',
+      mode: state.docentMode,
       content: reply,
       tools,
-      sources,
+      pmids: citationPartition.citedPmids,
+      sources: citationPartition.citedSources,
+      retrievedSources: citationPartition.retrievedSources,
       stats: { modelLabel: 'Instant Guide', source: 'instant' },
     });
     renderChatMessages();
@@ -1628,4 +1678,9 @@ async function boot(): Promise<void> {
 
 boot().catch((err) => {
   console.error('AChE Gorge Atlas boot error:', err);
+  const app = document.getElementById('app');
+  if (app) {
+    const detail = err instanceof Error ? err.message : String(err);
+    app.innerHTML = `<div class="loading-splash"><h2>Unable to start the atlas</h2><p>${escapeHtml(detail)}</p><p>Reload the page to try again.</p></div>`;
+  }
 });

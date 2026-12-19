@@ -346,16 +346,14 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
                 elif k2 in glycan_links and k1 not in glycan_links:
                     glycan_links[k1] = glycan_links[k2]
 
-    # Group contiguous internal missing loops (excluding terminal tails if needed)
+    # Group all contiguous missing residues, including terminal gaps from REMARK 465.
     missing_loops: list[dict[str, Any]] = []
     for ch in ("A", "B"):
         items = sorted(missing_res_raw[ch], key=lambda x: x[0])
-        # Only report internal missing loops (residues inside observed range 2..543)
-        internal = [it for it in items if 10 < it[0] < 540]
-        if not internal:
+        if not items:
             continue
-        cur = [internal[0]]
-        for it in internal[1:]:
+        cur = [items[0]]
+        for it in items[1:]:
             if it[0] == cur[-1][0] + 1:
                 cur.append(it)
             else:
@@ -704,6 +702,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
             waters_out.append({
                 "id": f"HOH{wid}",
                 "resi": wid,
+                "chain": "A",
                 "pos": shift(w["pos"]),
                 "shell": 1 if wid in (931, 953) else 2,
                 "occupancy": w["occupancy"],
@@ -837,7 +836,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
     add_interaction(
         "catpi_n14_tyr337", "cation_pi", "E20.N14+", "Tyr337",
         lig_full_shifted["N14"]["pos"], c_y337,
-        f"Face-on cation–π stabilization of protonated piperidine N14+ (centroid {d_cat:.2f} Å; height {h_cat:.2f} Å, lateral offset {lat_cat:.2f} Å, {ang_cat:.1f}° from normal).",
+        f"Face-on cation–π geometry for predominantly protonated piperidine N14 (charge inferred from an assumed pKa; centroid {d_cat:.2f} Å; height {h_cat:.2f} Å, lateral offset {lat_cat:.2f} Å, {ang_cat:.1f}° from normal).",
         {
             "n2": [round3(v) for v in n_y337],
             "planeDistance": round(h_cat, 2),
@@ -953,7 +952,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
             "title": "Aromatic Bottleneck",
             "depthAngstrom": "6–12 Å",
             "subtitle": "Cation–π & Protonated N14+",
-            "summary": f"At pH 7.4 (25 °C), piperidine N14 (pKa ≈ {pka}) is ~{prot_pct:.1f}% protonated (NH+), forming a face-on cation–π contact with Tyr337 ({d_cat:.2f} Å, {ang_cat:.1f}° from normal) while Phe338 ({d_f338:.2f} Å) forms the hydrophobic wall.",
+            "summary": f"Using an assumed pKa ≈ {pka} (primary source not bundled), piperidine N14 is estimated ~{prot_pct:.1f}% protonated at pH 7.4 (25 °C). This inferred cationic state forms a face-on cation–π contact with Tyr337 ({d_cat:.2f} Å, {ang_cat:.1f}° from normal) while Phe338 ({d_f338:.2f} Å) forms the hydrophobic wall.",
             "cameraPos": gorge_cam,
             "target": gorge_tgt,
             "highlightResidues": ["TYR124", "TYR337", "PHE338", "TYR341", "ASP74"],
@@ -1022,6 +1021,9 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
         },
     ]
 
+    modeled_resi = [b["resi"] for b in backbone_a_raw + backbone_b_raw]
+    modeled_range = f"{min(modeled_resi)}–{max(modeled_resi)}" if modeled_resi else "not available"
+
     return {
         "metadata": {
             "pdbId": "4EY7",
@@ -1029,10 +1031,11 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
             "method": method,
             "resolutionAngstrom": resolution,
             "chain": "A",
-            "constructNote": "Engineered C-terminally truncated recombinant catalytic domain (mature residues 2–543; UniProt P22303 33–574), lacking the native 40-aa T-peptide/WAT domain needed for physiological PRiMA/ColQ tetramerization.",
+            "constructNote": f"Engineered C-terminally truncated recombinant catalytic domain (DBREF mature residues 2–543; modeled residues {modeled_range}; UniProt P22303 33–574), lacking the native 40-aa T-peptide/WAT domain needed for physiological PRiMA/ColQ tetramerization.",
+            "watersNote": "Water records are Chain A only; Chain B waters are not included in this static bundle.",
             "dimerInterfaceNote": "Chain A + Chain B form the canonical four-helix-bundle AChE homodimer interface (PISA buried surface area ~6,810 Å²).",
             "meanProteinBFactor": round(statistics.mean(prot_a_bfactors), 2) if prot_a_bfactors else 0.0,
-            "altLocSelectedCount": alt_chosen_count,
+            "altLocSelectedCountChainA": alt_chosen_count,
             "ligandId": "E20",
             "ligandName": "(R)-Donepezil",
             "enantiomer": "(R)-enantiomer at C8 (clinical Aricept is racemic)",
@@ -1062,7 +1065,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
             "id": "E20",
             "name": "(R)-Donepezil",
             "enantiomer": "(R)-enantiomer at C8",
-            "protonationNote": f"Piperidine N14 (pKa ≈ {pka} at 25 °C) is ~{prot_pct:.1f}% protonated (NH+) at pH 7.4 (Henderson–Hasselbalch; ~93–94% at 37 °C).",
+            "protonationNote": f"Piperidine N14 is estimated ~{prot_pct:.1f}% protonated at pH 7.4 using an assumed pKa ≈ {pka} at 25 °C (primary source not bundled; Henderson–Hasselbalch estimate, ~93–94% at 37 °C).",
             "atoms": ligand_atoms,
             "bonds": ligand_bonds,
             "moieties": [
@@ -1074,9 +1077,9 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
                 },
                 {
                     "id": "piperidine",
-                    "name": "Protonated Piperidine (N14+)",
+                    "name": "Piperidine (N14; protonation inferred)",
                     "targetSite": "Mid-Gorge Bottleneck",
-                    "description": f"Cationic NH+ at pH 7.4 forms a face-on cation–π contact with Tyr337 ({d_cat:.2f} Å, {ang_cat:.1f}° from normal) and bridges HOH931 ({d_n14_931:.2f} Å).",
+                    "description": f"Estimated ~{prot_pct:.1f}% protonated at pH 7.4 using an assumed pKa; this inferred cationic state forms a face-on cation–π contact with Tyr337 ({d_cat:.2f} Å, {ang_cat:.1f}° from normal) and bridges HOH931 ({d_n14_931:.2f} Å).",
                 },
                 {
                     "id": "benzyl",
@@ -1213,7 +1216,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
     gtex_id = json.loads((RAW / "gtex_ache_id.json").read_text(encoding="utf-8"))
     gtex_tissues = json.loads((RAW / "gtex_ache_tissues.json").read_text(encoding="utf-8"))
 
-    # Find canonical MANE Select transcript inside expanded gene record
+    # Find the Ensembl canonical transcript inside the expanded gene record
     canonical_id_base = str(ens_gene.get("canonical_transcript", "")).split(".")[0]
     transcripts = ens_gene.get("Transcript") or []
     mane_tx = next((t for t in transcripts if t.get("id") == canonical_id_base), transcripts[0] if transcripts else {})
@@ -1247,7 +1250,6 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
     hba = int(prop_row["HBondAcceptorCount"])
     pka = 8.9
     prot_pct = round(henderson_hasselbalch_protonated_pct(pka, 7.4), 1)
-
     return {
         "drug": {
             "name": "Donepezil",
@@ -1266,15 +1268,15 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
             "hba": hba,
             "rotatableBonds": int(prop_row["RotatableBondCount"]),
             "pKa": pka,
-            "pKaSourceNote": "Experimental potentiometric aqueous pKa ≈ 8.82–8.9 at 25 °C (literature/FDA chemistry data).",
+            "pKaSourceNote": "Assumed for this educational model: pKa ≈ 8.9 at 25 °C. A primary experimental source is not included in the local bundle; protonation percentages are Henderson–Hasselbalch estimates, not measurements.",
             "logD74Approx": "2.5–2.8",
             "hbdPh74": 1,
-            "protonationAtPh74": f"~{prot_pct:.1f}% protonated (piperidine NH+, HBD=1) at pH 7.4 (25 °C; Henderson–Hasselbalch; ~93–94% at 37 °C)",
+            "protonationAtPh74": f"Estimated ~{prot_pct:.1f}% protonated (piperidine NH+, HBD=1) at pH 7.4 using the assumed pKa (25 °C; Henderson–Hasselbalch; ~93–94% at 37 °C)",
             "protonationPercentPh7425C": prot_pct,
             "lipinskiRo5Pass": (mw <= 500 and xlogp <= 5 and hbd <= 5 and hba <= 10),
-            "bbbNote": "Neutral descriptors (TPSA 38.8 Å², XLogP3 4.3, HBD 0) reflect the ~3% free base; at pH 7.4, LogD₇.₄ (~2.5–2.8) governs passive BBB partitioning alongside weak P-gp (ABCB1) efflux.",
-            "cnsMpoNote": "Lipinski Ro5 predicts oral absorption, not CNS penetration. Under Pfizer CNS MPO (Wager et al. 2010), basic pKa 8.9 and XLogP3 4.3 incur moderate desirability penalties (~4.4/6).",
-            "pkNote": "Clinical PK (FDA label): t½ ≈ 70 h, ~96% plasma protein bound (unbound fraction drives target occupancy), metabolized by CYP2D6/3A4 including active metabolite 6-O-desmethyl donepezil.",
+            "bbbNote": "PubChem descriptors are calculated where available. LogD₇.₄ (~2.5–2.8) and BBB/P-gp statements are unvalidated estimates in this educational bundle, not clinical predictions.",
+            "cnsMpoNote": "Lipinski Ro5 predicts oral absorption, not CNS penetration. CNS MPO was not independently calculated or sourced for this bundle; the earlier ~4.4/6 estimate should not be treated as a measured value.",
+            "pkNote": "Clinical PK note (FDA label): t½ ≈ 70 h, ~96% plasma protein bound, metabolized by CYP2D6/3A4 including active metabolite 6-O-desmethyl donepezil. The label was not independently re-fetched for this bundle; verify the current label before clinical use.",
             "peripheralSideEffects": "Central (CTZ nausea, insomnia, vivid dreams) and peripheral (GI, bradycardia, muscle cramps) cholinergic effects.",
             "halfLifeHours": 70,
             "symptomaticDisclaimer": "Donepezil provides modest symptomatic cognitive support in mild–severe Alzheimer's disease; it does not halt underlying amyloid/tau neurodegeneration or reliably treat agitation/aggression (CALM-AD, PMID:17914039).",
@@ -1296,7 +1298,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
                     "humanBcheSampleCount": len(g_bche["ic50s"]),
                     "selectivityFoldOverBche": ratio_exact(g_bche["ic50s"], g_ache["ic50s"]),
                     "mechanismClass": "Reversible competitive inhibitor (debated nAChR PAM)",
-                    "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human α4β2/α7 nAChRs was not reproduced in Kowal et al. (2018, PMID:29669164).",
+                    "note": "Moderate AChE inhibition; proposed positive allosteric modulation of human α4β2/α7 nAChRs was not reproduced in Kowal et al. (2018; full citation metadata not bundled).",
                 },
                 {
                     "name": "Rivastigmine",
@@ -1310,7 +1312,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
                     "humanBcheSampleCount": len(r_bche["ic50s"]),
                     "selectivityFoldOverBche": ratio_exact(r_bche["ic50s"], r_ache["ic50s"]),
                     "isCovalentTimeDependent": True,
-                    "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3×10³ M⁻¹min⁻¹ hAChE; ~9×10⁴ M⁻¹min⁻¹ hBChE; decarbamoylation t½ ~8–10 h, Bar-On et al. 2002, PMID:11888271).",
+                    "covalentKineticsNote": "Apparent IC50 is pre-incubation-time dependent! Better compared via bimolecular carbamoylation constant ki = kinact/Ki (~3.3×10³ M⁻¹min⁻¹ hAChE; ~9×10⁴ M⁻¹min⁻¹ hBChE; decarbamoylation t½ ~8–10 h, Bar-On et al. 2002 (full citation metadata not bundled)).",
                     "mechanismClass": "Pseudo-irreversible carbamate (time-dependent)",
                     "note": "Carbamoylates Ser203; dual BChE inhibition has not shown consistent clinical superiority over donepezil in head-to-head RCTs.",
                 },
@@ -1340,8 +1342,8 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
             "rawCountAche": d_ache["rawIc50Count"],
             "sampleCountBche": len(d_bche["ic50s"]),
             "rawCountBche": d_bche["rawIc50Count"],
-            "dedupNote": f"Full paginated {chembl_version} query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. Note pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
-            "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE (~200 Å³ wider gorge) is primarily driven by loss of aromatic PAS & mid-gorge anchors in BChE: Trp286→Ala277 (eliminates indanone π–π stack), Tyr337→Ala328 (eliminates N14+ cation–π & HOH931 bridge), Tyr124→Gln119, and Tyr72→Asn68. Acyl-pocket substitutions (Phe295/297→Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
+            "dedupNote": f"Full paginated {chembl_version} query (exact target_chembl_id + Homo sapiens + '=' nM), deduplicated by identical (type, value) to avoid cross-document pseudoreplication. This can also collapse independent studies reporting the same value, biasing medians toward repeated values; these are not meta-analytic estimates. Pooled assays mix recombinant AChE-T, RBC AChE-H, and differing [S]/Km conditions, and racemic CHEMBL502 values differ from pure (R)-donepezil.",
+            "bcheSelectivityBasis": "Donepezil's high AChE selectivity over BChE is primarily associated with loss of aromatic PAS & mid-gorge anchors in BChE: Trp286→Ala277 (eliminates indanone π–π stack), Tyr337→Ala328 (eliminates N14+ cation–π & HOH931 bridge), Tyr124→Gln119, and Tyr72→Asn68. BChE residue numbers use mature numbering (UniProt P06276 − 28). Acyl-pocket substitutions (Phe295/297→Leu286/Val288) primarily enlarge BChE's pocket for butyrylcholine rather than sterically rejecting donepezil.",
             "covalentCaveat": "Rivastigmine is a time-dependent covalent carbamate; apparent IC50 values vary dramatically with pre-incubation time and cannot be directly equated to reversible equilibrium binding constants (use kinact/Ki).",
             "assays": d_ache["samples"],
         },
@@ -1353,11 +1355,12 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
             "assembly": ens_gene["assembly_name"],
             "locus": f"chr{ens_gene['seq_region_name']}:{ens_gene['start']}-{ens_gene['end']}",
             "strand": ens_gene["strand"],
-            "maneSelectTranscript": ens_gene["canonical_transcript"],
+            "canonicalTranscript": ens_gene["canonical_transcript"],
+            "transcriptNote": "Ensembl canonical transcript; MANE Select status was not independently verified from the local record.",
             "proteinId": translation.get("id", "ENSP00000241069"),
             "proteinLengthAa": translation.get("length", 614),
             "exonCount": len(mane_tx.get("Exon", [])) or 5,
-            "exonCountNote": "5 exons belongs specifically to MANE Select transcript ENST00000241069.11 (614-aa AChE-T); the full ACHE gene spans 6 classical exons (including alternative exon 5 for 617-aa AChE-H).",
+            "exonCountNote": "5 exons belongs specifically to Ensembl canonical transcript ENST00000241069.11 (614-aa AChE-T); the full ACHE gene spans 6 classical exons (including alternative exon 5 for 617-aa AChE-H).",
             "uniprotId": uniprot_id,
             "numberingNote": "UniProt P22303 counts the 31-aa signal peptide: PDB 4EY7 Ser203 = P22303 Ser234 (Torpedo Ser200).",
             "isoforms": [
@@ -1367,7 +1370,7 @@ def compile_telemetry(manifest: dict[str, Any]) -> dict[str, Any]:
             ],
             "gtexDataset": gtex_id["dataset_id"],
             "gtexGencodeId": gtex_id["gencode_id"],
-            "gtexCaveat": "Bulk RNA caveat: GTEx does NOT sample basal forebrain cholinergic nuclei (e.g., nucleus basalis of Meynert lost in AD) or bone marrow erythroid precursors (explaining absent Whole Blood RBC AChE-H). High cerebellum TPM reflects dense granule-neuron packing; Brain_Cerebellum and Brain_Cerebellar_Hemisphere are duplicate sampling protocols of UBERON:0002037. GTEx aggregates all isoforms and misses PRiMA/ColQ synaptic protein anchoring. Note GENCODE release coordinates may differ slightly between GTEx v10 (v39) and current Ensembl.",
+            "gtexCaveat": "Bulk RNA caveat: GTEx does NOT sample basal forebrain cholinergic nuclei (e.g., nucleus basalis of Meynert lost in AD) or bone marrow erythroid precursors (explaining absent Whole Blood RBC AChE-H). Cerebellum TPM values are bulk-tissue measurements and should not be interpreted as cell-type-specific expression. Brain_Cerebellum and Brain_Cerebellar_Hemisphere share UBERON:0002037. GTEx aggregates all isoforms and misses PRiMA/ColQ synaptic protein anchoring. Note GENCODE release coordinates may differ slightly between GTEx v10 (v39) and current Ensembl.",
             "topTissues": tissues_clean,
         },
         "attributions": [
@@ -1571,7 +1574,7 @@ def main() -> None:
     print("Wrote literature.json:", (OUT / "literature.json").stat().st_size, "bytes")
     print("Wrote provenance.json:", (OUT / "provenance.json").stat().st_size, "bytes")
     m = structure["metadata"]
-    print(f"  Chirality verified (R): {m['chiralityVerified']} | AltLocs chosen (max occ): {m['altLocSelectedCount']} | Missing loops: {len(m['missingLoops'])}")
+    print(f"  Chirality verified (R): {m['chiralityVerified']} | AltLocs chosen (max occ): {m['altLocSelectedCountChainA']} | Missing loops: {len(m['missingLoops'])}")
     print(f"  Chain A: {m['backboneCount']} Cα | Chain B: {m['dimerBackboneCount']} Cα | Disulfides: {len(structure['disulfides'])} (A+B) | Glycans: {len(structure['glycans'])} (LINK-mapped)")
     print(f"  Inter-residue peptide bonds: {len(structure['interResidueBonds'])} | Mean protein B-factor: {m['meanProteinBFactor']} Å²")
     print(f"  NCS check Ser203–His447: A={m['ncsCheck']['chainA_ser203_his447']} Å vs B={m['ncsCheck']['chainB_ser203_his447']} Å | Phe295–O24: A={m['ncsCheck']['chainA_phe295_o24']} Å vs B={m['ncsCheck']['chainB_phe295_o24']} Å")

@@ -9,11 +9,15 @@ import {
   sanitizeStreamingText,
   searchLiterature,
 } from './tools.ts';
-import type { LiteraturePaper, ProvenanceManifest, ScienceTelemetryData } from '../types.ts';
+import { matchResidueRecords, partitionCitationSources } from './client.ts';
+import type { AcheStructureData, LiteraturePaper, ProvenanceManifest, ScienceTelemetryData } from '../types.ts';
 
 const dataDir = resolve(import.meta.dirname, '../../public/data');
 const realLiterature: LiteraturePaper[] = JSON.parse(
   readFileSync(resolve(dataDir, 'literature.json'), 'utf-8'),
+);
+const realStructure: AcheStructureData = JSON.parse(
+  readFileSync(resolve(dataDir, 'ache_4ey7.json'), 'utf-8'),
 );
 const realTelemetry: ScienceTelemetryData = JSON.parse(
   readFileSync(resolve(dataDir, 'science_telemetry.json'), 'utf-8'),
@@ -126,6 +130,27 @@ test('searchLiterature returns exact verified papers for real AChE queries', () 
   assert.ok(searchLiterature(realLiterature, 'back door Trp84', 'back_door', 3).some((p) => p.pmid === '8122110'));
   assert.ok(searchLiterature(realLiterature, '4EY7 HOH931 water bridge', 'water_bridges', 2).some((p) => p.pmid === '23035744'));
   assert.ok(searchLiterature(realLiterature, 'amyloid nucleation Inestrosa', 'pas_entrance', 2).some((p) => p.pmid === '8608006'));
+});
+
+test('citation partition separates answer citations from retrieved-only papers', () => {
+  const cited = realLiterature.find((paper) => paper.pmid === '23035744')!;
+  const retrieved = realLiterature.find((paper) => paper.pmid === '12197759')!;
+  const result = partitionCitationSources('Structural context [PMID:23035744].', realLiterature, [cited, retrieved, cited]);
+  assert.deepEqual(result.citedPmids, ['23035744']);
+  assert.deepEqual(result.citedSources.map((paper) => paper.pmid), ['23035744']);
+  assert.deepEqual(result.retrievedSources.map((paper) => paper.pmid), ['12197759']);
+  assert.deepEqual(partitionCitationSources('PMID:999999', realLiterature, []).citedPmids, []);
+});
+
+test('residue matching validates IDs and supports numeric aliases', () => {
+  const result = matchResidueRecords(realStructure.residues, ['ser-203', '203', '999999']);
+  assert.deepEqual(result.matches.map((record) => record.id), ['SER203']);
+  assert.deepEqual(result.invalid, ['999999']);
+  assert.equal(matchResidueRecords(realStructure.residues, ['not-a-residue']).matches.length, 0);
+});
+
+test('water bridge plural queries retrieve the verified structure paper', () => {
+  assert.ok(searchLiterature(realLiterature, 'water bridges', 'water_bridges', 2).some((paper) => paper.pmid === '23035744'));
 });
 
 test('story narrations cite verified sources without unsupported turnover figures', () => {

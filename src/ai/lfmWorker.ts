@@ -313,7 +313,7 @@ async function runChatTurn(history: ChatTurn[], mode: DocentMode, enableThinking
 
     post({
       type: 'done',
-      content: finalText.trim() || 'Updated the 3D scene based on your request.',
+      content: finalText.trim(),
       thinking: allThinking.join('\n').trim(),
       tokens: totalTokens,
       latencyMs: Math.round(totalElapsedMs),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -93,6 +94,26 @@ class OutputBundleIntegrityTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.structure["metadata"]["missingLoops"]), 4)
         self.assertEqual(len(self.structure["disulfides"]), 6)
 
+    def test_metadata_scope_and_caveats(self) -> None:
+        metadata = self.structure["metadata"]
+        self.assertIn("modeled residues 4–542", metadata["constructNote"])
+        self.assertEqual(metadata["altLocSelectedCountChainA"], 4)
+        self.assertNotIn("altLocSelectedCount", metadata)
+        loops = {(loop["chain"], loop["startResi"], loop["endResi"]) for loop in metadata["missingLoops"]}
+        for chain in ("A", "B"):
+            self.assertIn((chain, 2, 3), loops)
+            self.assertIn((chain, 543, 543), loops)
+        self.assertTrue(all(water["chain"] == "A" for water in self.structure["waters"]))
+        self.assertIn("Chain A only", metadata["watersNote"])
+
+        genomics = self.telemetry["genomics"]
+        self.assertEqual(genomics["canonicalTranscript"], "ENST00000241069.11")
+        self.assertIn("MANE Select status was not independently verified", genomics["transcriptNote"])
+        self.assertIn("Assumed", self.telemetry["drug"]["pKaSourceNote"])
+        self.assertNotIn("~200", self.telemetry["bioactivity"]["bcheSelectivityBasis"])
+        self.assertIn("independent studies", self.telemetry["bioactivity"]["dedupNote"])
+        self.assertNotIn("granule-neuron", genomics["gtexCaveat"])
+
     def test_glycan_atoms_and_pdb_links(self) -> None:
         glycans = self.structure["glycans"]
         self.assertEqual(len(glycans), 7)
@@ -137,6 +158,8 @@ class OutputBundleIntegrityTests(unittest.TestCase):
     def test_literature_metadata_and_no_stale_pmids(self) -> None:
         res_ids = {r["id"] for r in self.structure["residues"]}
         pmids = {p["pmid"] for p in self.literature}
+        cited_pmids = set(re.findall(r"PMID:(\d{6,9})", json.dumps(self.telemetry)))
+        self.assertTrue(cited_pmids <= pmids, f"Unresolved telemetry PMIDs: {sorted(cited_pmids - pmids)}")
         self.assertEqual(len(self.literature), 12)
         self.assertNotIn("31882733", pmids)
         self.assertNotIn("17914038", pmids)

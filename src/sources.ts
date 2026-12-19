@@ -293,7 +293,8 @@ function init(): void {
                 <div class="methods-card-title">Origin, Loops &amp; Disordered Atoms</div>
                 <ul class="methods-list">
                   <li><strong>Origin recentering:</strong> All coordinates are shifted by the <code class="inline-code">E20</code> centroid (<code class="inline-code">[${metadata.originOffset.map((n) => n.toFixed(2)).join(', ')}] Å</code>). Geometry metrics are computed in full float precision prior to 3-decimal serialization.</li>
-                  <li><strong>AltLoc selection &amp; B-factors:</strong> Residues with alternate conformations (${metadata.altLocSelectedCount ?? 0} in Chain A) select the <strong>highest-occupancy</strong> conformer (tie-break: lowest B-factor). Chain A mean protein B-factor = <strong>${metadata.meanProteinBFactor?.toFixed(2) ?? '—'} Å²</strong>; individual water B-factors &amp; occupancies are preserved.</li>
+                  <li><strong>AltLoc selection &amp; B-factors:</strong> Residues with alternate conformations (${metadata.altLocSelectedCountChainA ?? 0} in Chain A) select the <strong>highest-occupancy</strong> conformer (tie-break: lowest B-factor). Chain A mean protein B-factor = <strong>${metadata.meanProteinBFactor?.toFixed(2) ?? '—'} Å²</strong>; individual water B-factors &amp; occupancies are preserved.</li>
+                  <li><strong>Water scope:</strong> ${escapeHtml(metadata.watersNote ?? 'Not specified')}</li>
                   <li><strong>Missing loops (<code class="inline-code">REMARK 465</code>):</strong> Spline tubes break whenever <code class="inline-code">Δresi ≠ 1</code> or Cα–Cα &gt; 4.5 Å, rendering thin dashed gap connectors across disordered loops instead of fake solid bonds: ${metadata.missingLoops ? metadata.missingLoops.map((l) => `Chain ${l.chain} ${l.startResn}${l.startResi}–${l.endResn}${l.endResi}`).join(', ') : '—'}.</li>
                 </ul>
               </div>
@@ -441,11 +442,11 @@ function init(): void {
             <h3>Ensembl Genomics (<code class="inline-code">${escapeHtml(genomics.assembly)}</code>, ${escapeHtml(genomics.ensemblVersion ?? '')}) &amp; Alternative Splicing</h3>
             <div class="kv-grid">
               <div class="kv-item"><span class="kv-label">Gene / Locus</span><span class="kv-value">${escapeHtml(genomics.symbol)} · ${escapeHtml(genomics.locus)}</span></div>
-              <div class="kv-item"><span class="kv-label">MANE Select (AChE-T)</span><span class="kv-value">${escapeHtml(genomics.maneSelectTranscript)}</span></div>
+              <div class="kv-item"><span class="kv-label">Ensembl canonical (AChE-T)</span><span class="kv-value">${escapeHtml(genomics.canonicalTranscript)}</span></div>
               <div class="kv-item"><span class="kv-label">UniProt / Length</span><span class="kv-value">${escapeHtml(genomics.uniprotId)} · ${genomics.proteinLengthAa} aa</span></div>
-              <div class="kv-item"><span class="kv-label">Exons / Strand</span><span class="kv-value">${genomics.exonCount} (MANE) · strand ${genomics.strand > 0 ? '+' : '−'}</span></div>
+              <div class="kv-item"><span class="kv-label">Exons / Strand</span><span class="kv-value">${genomics.exonCount} (canonical) · strand ${genomics.strand > 0 ? '+' : '−'}</span></div>
             </div>
-            <p style="font-size:13px;">${escapeHtml(genomics.exonCountNote ?? '')}</p>
+            <p style="font-size:13px;">${escapeHtml(genomics.exonCountNote ?? '')} ${escapeHtml(genomics.transcriptNote ?? '')}</p>
             <div class="methods-grid">
               ${genomics.isoforms
                 .map(
