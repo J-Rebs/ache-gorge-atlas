@@ -675,11 +675,20 @@ export class AcheScene {
     const positions: number[] = [];
     const indices: number[] = [];
 
+    // Protein-atom clearance: clamp radius so the guide never swallows residue atoms (vdW ~1.7 Å).
+    const wallAtoms: THREE.Vector3[] = [];
+    for (const res of this.data.residues) {
+      for (const a of res.atoms) wallAtoms.push(this.toVec3(a.pos));
+    }
+
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
       const p = curve.getPointAt(t);
       // Schematic illustrative guide along the active-site axis (not a CAVER/HOLE solvent-excluded surface)
-      const r = 2.8 * Math.pow(1 - t, 1.5) + 1.9 + Math.sin(t * Math.PI * 1.1) * -0.35 + (t > 0.78 ? (t - 0.78) * 2.5 : 0);
+      const rFormula = 2.8 * Math.pow(1 - t, 1.5) + 1.9 + Math.sin(t * Math.PI * 1.1) * -0.35 + (t > 0.78 ? (t - 0.78) * 2.5 : 0);
+      let minD = Infinity;
+      for (const w of wallAtoms) minD = Math.min(minD, p.distanceTo(w));
+      const r = Math.max(0.5, Math.min(rFormula, minD - 1.7));
       const n = frames.normals[i];
       const b = frames.binormals[i];
       for (let j = 0; j <= radial; j++) {

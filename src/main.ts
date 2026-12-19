@@ -918,7 +918,7 @@ async function boot(): Promise<void> {
       const g = telemetry.genomics;
       const maxTpm = Math.max(...g.topTissues.map((t) => t.medianTpm), 1);
       return `
-        ${ex ? `<div class="plain-banner"><strong>Where is this enzyme made in the human body?</strong> Both brain signaling regions and skeletal muscle rely on it to turn off nerve impulses.</div>` : ''}
+        ${ex ? `<div class="plain-banner"><strong>Where is this enzyme made in the human body?</strong> Brain cholinergic synapses and skeletal-muscle junctions rely on it to clear acetylcholine after each signal.</div>` : ''}
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-label">Gene · Ensembl</div>
@@ -1505,7 +1505,7 @@ async function boot(): Promise<void> {
       const b = telemetry.bioactivity;
       const gal = telemetry.drug.comparators.find((c) => c.name === 'Galantamine');
       const riv = telemetry.drug.comparators.find((c) => c.name === 'Rivastigmine');
-      sources = searchLiterature(literature, 'donepezil 4EY7 room temperature', 'overview', 2);
+      sources = searchLiterature(literature, 'donepezil 4EY7 crystal structure', 'overview', 2);
       reply = `In full paginated **human ChEMBL** assays (${b.chemblVersion ?? 'ChEMBL'}): **donepezil** median **IC50 = ${b.humanAcheMedianIc50Nm ?? '—'} nM** (n=${b.sampleCountAche}; BChE ${b.humanBcheMedianIc50Nm ?? '—'} nM, n=${b.sampleCountBche}, ~${b.selectivityFoldOverBche ? Math.round(b.selectivityFoldOverBche) : '—'}× AChE-selective); **galantamine** = ${gal?.humanAcheMedianIc50Nm ?? '—'} nM (n=${gal?.humanAcheSampleCount ?? 0}); **rivastigmine** = ${riv?.humanAcheMedianIc50Nm ?? '—'} nM AChE vs ${riv?.humanBcheMedianIc50Nm ?? '—'} nM BChE (note: rivastigmine is a **time-dependent covalent carbamate** whose apparent IC50 depends on pre-incubation time, so it is best compared via kinact/Ki).`;
     } else if (q.includes('back door') || q.includes('back-door') || q.includes('side exit')) {
       goToRegion('back_door');

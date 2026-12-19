@@ -33,7 +33,7 @@
       "Models, Molecular",
       "Piperidines"
     ],
-    "keyTakeaway": "Primary crystal structure report for PDB 4EY7 (human AChE\u2013(R)-donepezil, 2.35 \u00c5), documenting the dual-site binding span, HOH931 network, and Ser203 rotamer.",
+    "keyTakeaway": "Primary crystal structure report for PDB 4EY7 (human AChE\u2013(R)-donepezil, 2.35 \u00c5), documenting the dual-site binding span, and the HOH931 water network.",
     "linkedRegions": [
       "overview",
       "pas_entrance",
@@ -64,15 +64,15 @@
     "url": "https://pubmed.ncbi.nlm.nih.gov/31176713/",
     "species": "Homo sapiens",
     "studyType": "Room-Temp X-ray Crystallography",
-    "summary": "Gerlits et al. reported a new crystal form of human AChE suited for exploratory room-temperature X-ray crystallography (with donepezil), allowing observation of ambient-temperature side-chain mobility and solvent structure inside the aromatic gorge.",
+    "summary": "Gerlits et al. describe a new P31 crystal form of human AChE suited to room-temperature diffraction. Low-temperature P31 structures with 9-aminoacridine, donepezil and BW284c51 resemble earlier P3121 structures; the first room-temperature structure (3.2 \u00c5) was the BW284c51 complex.",
     "keywords": [
       "room-temperature",
       "crystallography",
-      "6O4W",
-      "donepezil",
       "human AChE",
-      "flexibility",
-      "solvent",
+      "P31 crystal form",
+      "donepezil",
+      "BW284c51",
+      "9-aminoacridine",
       "Acetylcholinesterase",
       "Aminacrine",
       "Binding Sites",
@@ -84,19 +84,11 @@
       "Protein Structure, Quaternary",
       "Protein Structure, Tertiary"
     ],
-    "keyTakeaway": "Room-temperature X-ray crystal form of human AChE (Chem Biol Interact 2019; PDB 6O4W series) enabling ambient vs. cryogenic binding studies with donepezil.",
+    "keyTakeaway": "New P31 crystal form of human AChE enabling room-temperature X-ray work; donepezil and 9-aminoacridine were co-crystallized at low temperature, and the room-temperature structure solved (3.2 \u00c5) was with BW284c51.",
     "linkedRegions": [
-      "overview",
-      "pas_entrance",
-      "water_bridges",
-      "cas_choline_site"
+      "overview"
     ],
-    "linkedResidues": [
-      "TRP286",
-      "TRP86",
-      "PHE295",
-      "TYR337"
-    ]
+    "linkedResidues": []
   },
   {
     "id": "pmid_1678899",
@@ -353,7 +345,7 @@
     "url": "https://pubmed.ncbi.nlm.nih.gov/34546589/",
     "species": "Homo sapiens",
     "studyType": "Computational / Electrostatics",
-    "summary": "Wang et al. investigated how the ionization/protonation state of Glu202 controls active-site geometry in human AChE, finding that neutral (protonated) Glu202 maintains the hydrogen-bonding network supporting catalytic base His447, whereas deprotonation disrupts it.",
+    "summary": "Wang et al. ran molecular dynamics simulations of AChE with Glu202 in different protonation states, motivated by evidence for a protonated Glu202 despite its solvent accessibility, to assess its role next to catalytic His447.",
     "keywords": [
       "Glu202",
       "protonation",
@@ -367,10 +359,9 @@
       "Hydrogen Bonding",
       "Models, Chemical"
     ],
-    "keyTakeaway": "Shows that protonated Glu202 preserves the active-site H-bond network supporting His447, whereas deprotonated Glu202 destabilizes it.",
+    "keyTakeaway": "Molecular dynamics study of how Glu202 protonation state (the residue adjacent to catalytic His447) affects AChE active-site behavior.",
     "linkedRegions": [
-      "catalytic_triad",
-      "cas_choline_site"
+      "catalytic_triad"
     ],
     "linkedResidues": [
       "GLU202",
