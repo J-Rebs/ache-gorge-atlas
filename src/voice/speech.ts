@@ -225,7 +225,7 @@ export function pickVoice(preset: VoicePreset, voices: SpeechSynthesisVoice[]): 
   const safePool = nonRobotic.length > 0 ? nonRobotic : pool;
   const preferred = preset === 'female' ? PREFERRED_FEMALE : PREFERRED_BRIGHT_MALE;
 
-  const ranked = [...safePool].sort((a, b) => {
+  const ranked = safePool.toSorted((a, b) => {
     const qa = qualityScore(a);
     const qb = qualityScore(b);
     const pa = preferred.findIndex((p) => a.name.toLowerCase().includes(p));

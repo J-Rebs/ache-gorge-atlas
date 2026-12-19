@@ -1,8 +1,34 @@
 <!doctype html>
-<html lang="en" data-theme="verde-light">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (() => {
+        let fam = null;
+        let mode = null;
+        try {
+          const sf = localStorage.getItem('ache-theme-family');
+          const sc = localStorage.getItem('color-scheme');
+          if (sf === 'verde' || sf === 'azulejo') fam = sf;
+          if (sc === 'light' || sc === 'dark') mode = sc;
+          if (!fam || !mode) {
+            const legacy = localStorage.getItem('ache-theme');
+            if (legacy) {
+              const parts = legacy.split('-');
+              if (!fam && (parts[0] === 'verde' || parts[0] === 'azulejo')) fam = parts[0];
+              if (!mode && (parts[1] === 'light' || parts[1] === 'dark')) mode = parts[1];
+            }
+          }
+        } catch {}
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = mode ?? 'light dark';
+        const effective =
+          mode ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', (fam ?? 'verde') + '-' + effective);
+      })();
+    </script>
     <title>AChE Gorge Atlas — 3D Acetylcholinesterase &amp; LFM3 WebGPU</title>
     <meta
       name="description"

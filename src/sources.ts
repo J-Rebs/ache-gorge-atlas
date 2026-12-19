@@ -1,23 +1,20 @@
 import './styles/theme.css';
 import './styles/sources.css';
+import {
+  applyThemeState,
+  escapeHtml,
+  readThemeState,
+  safeHttpUrl,
+  subscribeThemeChanges,
+  toggleColorMode,
+} from './theme.ts';
 import type {
   AcheStructureData,
-  ColorMode,
   InteractionType,
   LiteraturePaper,
   ProvenanceManifest,
   ScienceTelemetryData,
-  ThemeFamily,
-  ThemeKey,
 } from './types.ts';
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function formatInteractionType(type: InteractionType): { label: string; cls: string } {
   switch (type) {
@@ -37,29 +34,6 @@ function formatInteractionType(type: InteractionType): { label: string; cls: str
       return { label: 'Steric Wall', cls: '' };
     default:
       return { label: type, cls: '' };
-  }
-}
-
-function readStoredTheme(): { family: ThemeFamily; mode: ColorMode } {
-  try {
-    const saved = localStorage.getItem('ache-theme') || 'verde-light';
-    const [family, mode] = saved.split('-');
-    return {
-      family: family === 'azulejo' ? 'azulejo' : 'verde',
-      mode: mode === 'dark' ? 'dark' : 'light',
-    };
-  } catch {
-    return { family: 'verde', mode: 'light' };
-  }
-}
-
-function applyTheme(family: ThemeFamily, mode: ColorMode): void {
-  const key: ThemeKey = `${family}-${mode}`;
-  document.documentElement.setAttribute('data-theme', key);
-  try {
-    localStorage.setItem('ache-theme', key);
-  } catch {
-    // Ignore storage errors in restricted contexts
   }
 }
 
@@ -96,8 +70,29 @@ function init(): void {
   const root = document.getElementById('sources-app');
   if (!root) return;
 
-  const theme = readStoredTheme();
-  applyTheme(theme.family, theme.mode);
+  const theme = readThemeState();
+  applyThemeState(theme.family, theme.override, false);
+
+  const syncThemeControls = (): void => {
+    const label = document.querySelector('#btn-theme-family .hide-mobile');
+    if (label) label.textContent = theme.family === 'verde' ? 'Verde Glass' : 'Azulejo';
+    const modeBtn = document.getElementById('btn-color-mode');
+    if (modeBtn) {
+      modeBtn.setAttribute(
+        'aria-label',
+        theme.mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+      );
+    }
+    const icon = document.querySelector('#btn-color-mode .material-symbols-outlined');
+    if (icon) icon.textContent = theme.mode === 'dark' ? 'light_mode' : 'dark_mode';
+  };
+
+  subscribeThemeChanges((next) => {
+    theme.family = next.family;
+    theme.mode = next.mode;
+    theme.override = next.override;
+    syncThemeControls();
+  });
 
   const renderTopBar = (): string => `
     <header class="sources-topbar glass-panel">
@@ -113,15 +108,15 @@ function init(): void {
         </a>
         <div class="sources-topbar-actions">
           <a class="icon-btn primary" href="./index.html">
-            <span class="material-symbols-outlined">arrow_back</span>
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
             <span class="hide-mobile">Back to 3D Atlas</span>
           </a>
           <button type="button" class="icon-btn" id="btn-theme-family" aria-label="Switch theme style">
-            <span class="material-symbols-outlined">palette</span>
+            <span class="material-symbols-outlined" aria-hidden="true">palette</span>
             <span class="hide-mobile">${theme.family === 'verde' ? 'Verde Glass' : 'Azulejo'}</span>
           </button>
-          <button type="button" class="icon-btn" id="btn-color-mode" aria-label="Toggle light or dark mode">
-            <span class="material-symbols-outlined">${theme.mode === 'dark' ? 'light_mode' : 'dark_mode'}</span>
+          <button type="button" class="icon-btn" id="btn-color-mode" aria-label="${theme.mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}">
+            <span class="material-symbols-outlined" aria-hidden="true">${theme.mode === 'dark' ? 'light_mode' : 'dark_mode'}</span>
           </button>
         </div>
       </div>
@@ -132,26 +127,27 @@ function init(): void {
   const bindThemeButtons = (): void => {
     document.getElementById('btn-theme-family')?.addEventListener('click', () => {
       theme.family = theme.family === 'verde' ? 'azulejo' : 'verde';
-      applyTheme(theme.family, theme.mode);
-      const label = document.querySelector('#btn-theme-family .hide-mobile');
-      if (label) label.textContent = theme.family === 'verde' ? 'Verde Glass' : 'Azulejo';
+      applyThemeState(theme.family, readThemeState().override, true);
+      syncThemeControls();
     });
     document.getElementById('btn-color-mode')?.addEventListener('click', () => {
-      theme.mode = theme.mode === 'light' ? 'dark' : 'light';
-      applyTheme(theme.family, theme.mode);
-      const icon = document.querySelector('#btn-color-mode .material-symbols-outlined');
-      if (icon) icon.textContent = theme.mode === 'dark' ? 'light_mode' : 'dark_mode';
+      const next = toggleColorMode(theme.family, theme.mode);
+      theme.mode = next.mode;
+      theme.override = next.override;
+      syncThemeControls();
     });
   };
 
   root.innerHTML = `
     <div class="sources-shell">
       ${renderTopBar()}
-      <div class="glass-panel sources-status-box">
-        <span class="material-symbols-outlined" style="font-size:28px;color:var(--primary);">science</span>
-        <div style="font-family:var(--font-display);font-size:18px;font-weight:600;">Loading live data bundles…</div>
-        <div style="font-size:13px;color:var(--text-muted);">Reading <code class="inline-code">./data/{ache_4ey7,science_telemetry,literature,provenance}.json</code>.</div>
-      </div>
+      <main id="sources-main">
+        <div class="glass-panel sources-status-box">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:28px;color:var(--primary);">science</span>
+          <div style="font-family:var(--font-display);font-size:18px;font-weight:600;">Loading live data bundles…</div>
+          <div style="font-size:13px;color:var(--text-muted);">Reading <code class="inline-code">./data/{ache_4ey7,science_telemetry,literature,provenance}.json</code>.</div>
+        </div>
+      </main>
     </div>
   `;
   bindThemeButtons();
@@ -184,6 +180,7 @@ function init(): void {
 
       root.innerHTML = `
         <div class="sources-shell">
+          <a href="#sources-main" class="skip-link visually-hidden">Skip to main content</a>
           ${renderTopBar()}
 
           <nav class="sources-jump-nav glass-panel" aria-label="Jump to section">
@@ -196,10 +193,11 @@ function init(): void {
             <a class="jump-pill" href="#reproduce">07 Reproduce &amp; Licenses</a>
           </nav>
 
+          <main id="sources-main" tabindex="-1">
           <!-- HERO -->
           <section class="sources-hero glass-panel" id="overview">
             <span class="sources-eyebrow">
-              <span class="material-symbols-outlined" style="font-size:15px;">biotech</span>
+              <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">biotech</span>
               Experimental Prototype · Peer-Review-Hardened Documentation
             </span>
             <h1>How the AChE Gorge Atlas is built</h1>
@@ -238,7 +236,7 @@ function init(): void {
           <section class="sources-section glass-panel" id="pipeline">
             <div class="sources-section-head">
               <h2 class="sources-section-title">
-                <span class="material-symbols-outlined">account_tree</span>
+                <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
                 System Architecture &amp; Reproducible Pipeline
               </h2>
               <span class="sources-section-num">Section 02</span>
@@ -252,19 +250,19 @@ function init(): void {
                 <div class="pipeline-stage-title">fetch_raw_data.py</div>
                 <div class="pipeline-stage-body">Pulls RCSB PDB, PubChem (CID 3152 &amp; 1150567), <strong>full paginated</strong> ChEMBL, Ensembl, GTEx v10, and PubMed XML into <code class="inline-code">scripts/raw/</code> with SHA-256 manifest.</div>
               </div>
-              <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined">arrow_forward</span></div>
+              <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></div>
               <div class="pipeline-stage">
                 <span class="pipeline-step-badge">Stage 2 · Compile</span>
                 <div class="pipeline-stage-title">build_science_bundle.py</div>
                 <div class="pipeline-stage-body">Runs 3×3 covariance PCA plane fits, asserts C8 (R) chirality, parses <code class="inline-code">LINK</code>/<code class="inline-code">REMARK 465</code>, and deduplicates strictly human ChEMBL rows.</div>
               </div>
-              <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined">arrow_forward</span></div>
+              <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></div>
               <div class="pipeline-stage">
                 <span class="pipeline-step-badge">Stage 3 · Host</span>
                 <div class="pipeline-stage-title">Static JSON Bundles</div>
                 <div class="pipeline-stage-body">Outputs <code class="inline-code">ache_4ey7.json</code>, <code class="inline-code">science_telemetry.json</code>, <code class="inline-code">literature.json</code>, and <code class="inline-code">provenance.json</code> (~${totalKb} KB total).</div>
               </div>
-              <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined">arrow_forward</span></div>
+              <div class="pipeline-arrow" aria-hidden="true"><span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></div>
               <div class="pipeline-stage">
                 <span class="pipeline-step-badge">Stage 4 · Browser</span>
                 <div class="pipeline-stage-title">3D + WebGPU Workers</div>
@@ -280,13 +278,13 @@ function init(): void {
           <section class="sources-section glass-panel" id="geometry">
             <div class="sources-section-head">
               <h2 class="sources-section-title">
-                <span class="material-symbols-outlined">view_in_ar</span>
+                <span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span>
                 3D Molecular Geometry &amp; Rendering Methods
               </h2>
               <span class="sources-section-num">Section 03</span>
             </div>
             <p>
-              Generated from <strong><a class="ext-link" href="${escapeHtml(metadata.rcsbUrl)}" target="_blank" rel="noopener">RCSB PDB ${escapeHtml(metadata.pdbId)}</a></strong> (<em>${escapeHtml(metadata.title)}</em>, ${escapeHtml(metadata.method)}, <strong>${metadata.resolutionAngstrom.toFixed(2)} Å</strong>). ${escapeHtml(metadata.constructNote ?? '')} ${escapeHtml(metadata.dimerInterfaceNote ?? '')}
+              Generated from <strong><a class="ext-link" href="${escapeHtml(safeHttpUrl(metadata.rcsbUrl))}" target="_blank" rel="noopener noreferrer">RCSB PDB ${escapeHtml(metadata.pdbId)}</a></strong> (<em>${escapeHtml(metadata.title)}</em>, ${escapeHtml(metadata.method)}, <strong>${metadata.resolutionAngstrom.toFixed(2)} Å</strong>). ${escapeHtml(metadata.constructNote ?? '')} ${escapeHtml(metadata.dimerInterfaceNote ?? '')}
             </p>
             <div class="methods-grid">
               <div class="methods-card">
@@ -324,16 +322,17 @@ function init(): void {
             <p>
               Ring plane normals are computed via a true <strong>3×3 covariance matrix PCA eigensolver</strong> (symmetric Jacobi decomposition). In accordance with CSD/PLIP conventions, tryptophan π–π stacking evaluates the <strong>6-membered benzene sub-ring</strong> (reporting interplanar perpendicular distance, tilt angle, and lateral slip offset). Cation–π checks perpendicular height, lateral offset, and angle from the ring normal.
             </p>
-            <div class="methods-table-wrap">
+            <div class="methods-table-wrap" tabindex="0" role="region" aria-labelledby="table-interactions-caption">
               <table class="methods-table">
+                <caption id="table-interactions-caption" class="sr-only">Computed crystallographic interactions in PDB ${escapeHtml(metadata.pdbId)}</caption>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>From</th>
-                    <th>To</th>
-                    <th>Dist (Å)</th>
-                    <th>Plane / Tilt / Slip</th>
-                    <th>Structural Note</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">From</th>
+                    <th scope="col">To</th>
+                    <th scope="col">Dist (Å)</th>
+                    <th scope="col">Plane / Tilt / Slip</th>
+                    <th scope="col">Structural Note</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -348,7 +347,7 @@ function init(): void {
                       const planeInfo = parts.length > 0 ? parts.join(' / ') : '—';
                       return `
                         <tr>
-                          <td><span class="tag-pill ${badge.cls}">${escapeHtml(badge.label)}</span></td>
+                          <th scope="row"><span class="tag-pill ${badge.cls}">${escapeHtml(badge.label)}</span></th>
                           <td class="mono">${escapeHtml(ix.from)}</td>
                           <td class="mono">${escapeHtml(ix.to)}</td>
                           <td class="mono">${ix.distance.toFixed(2)}</td>
@@ -367,7 +366,7 @@ function init(): void {
           <section class="sources-section glass-panel" id="databases">
             <div class="sources-section-head">
               <h2 class="sources-section-title">
-                <span class="material-symbols-outlined">database</span>
+                <span class="material-symbols-outlined" aria-hidden="true">database</span>
                 Scientific Databases &amp; Curation Criteria
               </h2>
               <span class="sources-section-num">Section 04</span>
@@ -375,7 +374,7 @@ function init(): void {
 
             <h3>PubChem Compound Records (Racemic <code class="inline-code">CID ${drug.pubchemCid}</code> &amp; (R)-Eutomer <code class="inline-code">CID ${drug.pubchemCidR ?? 1150567}</code>)</h3>
             <p>
-              Physicochemical descriptors reflect the <strong>neutral free base</strong> from <a class="ext-link" href="https://pubchem.ncbi.nlm.nih.gov/compound/${drug.pubchemCid}" target="_blank" rel="noopener">PubChem CID ${drug.pubchemCid}</a>; the verified <strong>(R)-donepezil</strong> isomeric SMILES and InChIKey are fetched directly from <a class="ext-link" href="https://pubchem.ncbi.nlm.nih.gov/compound/${drug.pubchemCidR ?? 1150567}" target="_blank" rel="noopener">PubChem CID ${drug.pubchemCidR ?? 1150567}</a>.
+              Physicochemical descriptors reflect the <strong>neutral free base</strong> from <a class="ext-link" href="https://pubchem.ncbi.nlm.nih.gov/compound/${drug.pubchemCid}" target="_blank" rel="noopener noreferrer">PubChem CID ${drug.pubchemCid}</a>; the verified <strong>(R)-donepezil</strong> isomeric SMILES and InChIKey are fetched directly from <a class="ext-link" href="https://pubchem.ncbi.nlm.nih.gov/compound/${drug.pubchemCidR ?? 1150567}" target="_blank" rel="noopener noreferrer">PubChem CID ${drug.pubchemCidR ?? 1150567}</a>.
             </p>
             <div class="kv-grid">
               <div class="kv-item"><span class="kv-label">Formula / Exact Mass</span><span class="kv-value">${escapeHtml(drug.formula)} · ${drug.exactMass.toFixed(4)} Da</span></div>
@@ -394,21 +393,22 @@ function init(): void {
             <p>
               Every molecule × target pair is fetched via <strong>explicit API target filtering</strong> (<code class="inline-code">target_chembl_id=CHEMBL220</code> / <code class="inline-code">CHEMBL1914</code>) with <strong>full pagination</strong> (<code class="inline-code">limit=1000</code> following <code class="inline-code">page_meta.next</code>), strict <code class="inline-code">target_organism == "Homo sapiens"</code> matching, <code class="inline-code">standard_relation == "="</code>, <code class="inline-code">nM</code> units, and deduplication of exact <code class="inline-code">(document, assay, type, value)</code> entries.
             </p>
-            <div class="methods-table-wrap">
+            <div class="methods-table-wrap" tabindex="0" role="region" aria-labelledby="table-chembl-caption">
               <table class="methods-table">
+                <caption id="table-chembl-caption" class="sr-only">Human ChEMBL bioactivity comparator summary</caption>
                 <thead>
                   <tr>
-                    <th>Drug</th>
-                    <th>ChEMBL ID</th>
-                    <th>Human AChE Median (n / IQR)</th>
-                    <th>Human BChE Median (n / IQR)</th>
-                    <th>Selectivity</th>
-                    <th>Mechanism Class</th>
+                    <th scope="col">Drug</th>
+                    <th scope="col">ChEMBL ID</th>
+                    <th scope="col">Human AChE Median (n / IQR)</th>
+                    <th scope="col">Human BChE Median (n / IQR)</th>
+                    <th scope="col">Selectivity</th>
+                    <th scope="col">Mechanism Class</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td><strong>Donepezil</strong></td>
+                    <th scope="row">Donepezil</th>
                     <td class="mono">${escapeHtml(drug.chemblId)}</td>
                     <td class="mono">${fmtIc50(bioactivity.humanAcheMedianIc50Nm)} (n=${bioactivity.sampleCountAche})<br/><span style="color:var(--text-muted);font-size:10px;">IQR ${fmtIqr(bioactivity.humanAcheIqrNm)}</span></td>
                     <td class="mono">${fmtIc50(bioactivity.humanBcheMedianIc50Nm)} (n=${bioactivity.sampleCountBche})<br/><span style="color:var(--text-muted);font-size:10px;">IQR ${fmtIqr(bioactivity.humanBcheIqrNm)}</span></td>
@@ -419,7 +419,7 @@ function init(): void {
                     .map(
                       (c) => `
                         <tr>
-                          <td><strong>${escapeHtml(c.name)}${c.isCovalentTimeDependent ? ' *' : ''}</strong></td>
+                          <th scope="row">${escapeHtml(c.name)}${c.isCovalentTimeDependent ? ' *' : ''}</th>
                           <td class="mono">${escapeHtml(c.chemblId)}</td>
                           <td class="mono">${fmtIc50(c.humanAcheMedianIc50Nm)} (n=${c.humanAcheSampleCount})<br/><span style="color:var(--text-muted);font-size:10px;">IQR ${fmtIqr(c.humanAcheIqrNm)}</span></td>
                           <td class="mono">${fmtIc50(c.humanBcheMedianIc50Nm)} (n=${c.humanBcheSampleCount})<br/><span style="color:var(--text-muted);font-size:10px;">IQR ${fmtIqr(c.humanBcheIqrNm)}</span></td>
@@ -490,7 +490,7 @@ function init(): void {
           <section class="sources-section glass-panel" id="ai-voice">
             <div class="sources-section-head">
               <h2 class="sources-section-title">
-                <span class="material-symbols-outlined">memory</span>
+                <span class="material-symbols-outlined" aria-hidden="true">memory</span>
                 In-Browser WebGPU AI &amp; Neural Voice Methods
               </h2>
               <span class="sources-section-num">Section 05</span>
@@ -498,37 +498,38 @@ function init(): void {
             <p>
               All inference runs client-side with zero API keys. Guided tours and quick Q&amp;A work immediately from curated data via Instant Guide; WebGPU-capable browsers can optionally download quantized ONNX models cached locally via <code class="inline-code">@huggingface/transformers@^4.3.2</code>.
             </p>
-            <div class="methods-table-wrap">
+            <div class="methods-table-wrap" tabindex="0" role="region" aria-labelledby="table-models-caption">
               <table class="methods-table">
+                <caption id="table-models-caption" class="sr-only">In-browser WebGPU AI and neural voice models</caption>
                 <thead>
                   <tr>
-                    <th>Component</th>
-                    <th>Model ID</th>
-                    <th>Runtime / Precision</th>
-                    <th>Details</th>
+                    <th scope="col">Component</th>
+                    <th scope="col">Model ID</th>
+                    <th scope="col">Runtime / Precision</th>
+                    <th scope="col">Details</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td><strong>Primary Docent LLM</strong></td>
+                    <th scope="row">Primary Docent LLM</th>
                     <td class="mono">onnx-community/LFM3-1.7B-ONNX</td>
                     <td class="mono">WebGPU · q4f16</td>
                     <td class="note-col">~1.4 GB cached. Native XML <code class="inline-code">&lt;tool_call&gt;</code> parsing in <code class="inline-code">src/ai/lfmWorker.ts</code>. Up to 2 tool rounds + guaranteed final synthesis pass.</td>
                   </tr>
                   <tr>
-                    <td><strong>Compact LLM Fallback</strong></td>
+                    <th scope="row">Compact LLM Fallback</th>
                     <td class="mono">onnx-community/LFM2.5-350M-ONNX</td>
                     <td class="mono">WebGPU · q4f16</td>
                     <td class="note-col">~0.35 GB for constrained laptops. Quote-aware balanced-paren parser handles <code class="inline-code">&lt;|tool_call_start|&gt;</code> arguments containing parentheses like <code class="inline-code">"(R)-donepezil"</code>.</td>
                   </tr>
                   <tr>
-                    <td><strong>Neural Voice TTS</strong></td>
+                    <th scope="row">Neural Voice TTS</th>
                     <td class="mono">onnx-community/Supertonic-TTS-2-ONNX</td>
                     <td class="mono">WASM default (opt-in WebGPU)</td>
                     <td class="note-col">~260 MB model + 51 KB speaker vectors (<code class="inline-code">F1–F3</code>, <code class="inline-code">M1–M3</code>). 44.1 kHz, 5 flow-matching steps in <code class="inline-code">src/voice/ttsWorker.ts</code>.</td>
                   </tr>
                   <tr>
-                    <td><strong>Instant Voice Fallback</strong></td>
+                    <th scope="row">Instant Voice Fallback</th>
                     <td class="mono">Web Speech API (speechSynthesis)</td>
                     <td class="mono">Built-in OS Engine</td>
                     <td class="note-col">Zero download. Normalizes Å, π–π, IC50, and chemical terms via <code class="inline-code">formatForSpeech()</code>; prefers natural OS voices at <code class="inline-code">pitch: 1.0</code>.</td>
@@ -560,7 +561,7 @@ function init(): void {
           <section class="sources-section glass-panel" id="literature">
             <div class="sources-section-head">
               <h2 class="sources-section-title">
-                <span class="material-symbols-outlined">menu_book</span>
+                <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
                 Verified Literature Bibliography (${literature.length} Papers)
               </h2>
               <span class="sources-section-num">Section 06</span>
@@ -585,8 +586,8 @@ function init(): void {
                           ${p.linkedResidues.slice(0, 4).map((res) => `<span class="tag-pill">${escapeHtml(res)}</span>`).join('')}
                         </div>
                         <div class="bib-links">
-                          <a class="ext-link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener">PubMed ↗</a>
-                          ${p.doi ? `<a class="ext-link" href="https://doi.org/${encodeURIComponent(p.doi)}" target="_blank" rel="noopener">DOI ↗</a>` : ''}
+                          <a class="ext-link" href="${escapeHtml(safeHttpUrl(p.url))}" target="_blank" rel="noopener noreferrer">PubMed ↗</a>
+                          ${p.doi ? `<a class="ext-link" href="https://doi.org/${encodeURIComponent(p.doi)}" target="_blank" rel="noopener noreferrer">DOI ↗</a>` : ''}
                         </div>
                       </div>
                     </article>
@@ -600,24 +601,24 @@ function init(): void {
           <section class="sources-section glass-panel" id="reproduce">
             <div class="sources-section-head">
               <h2 class="sources-section-title">
-                <span class="material-symbols-outlined">terminal</span>
+                <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
                 Reproducibility, Tests &amp; Licenses
               </h2>
               <span class="sources-section-num">Section 07</span>
             </div>
             <p>
-              Repository source code is released under the <strong>MIT License</strong> at <a class="ext-link" href="https://github.com/J-Rebs/ache-gorge-atlas" target="_blank" rel="noopener">J-Rebs/ache-gorge-atlas ↗</a>. Reproduce the entire pipeline from scratch on any fresh clone with Python 3 and Node 22:
+              Repository source code is released under the <strong>MIT License</strong> at <a class="ext-link" href="https://github.com/J-Rebs/ache-gorge-atlas" target="_blank" rel="noopener noreferrer">J-Rebs/ache-gorge-atlas ↗</a>. Reproduce the entire pipeline from scratch on any fresh clone with Python 3 and Node 22:
             </p>
-            <pre class="code-block">git clone https://github.com/J-Rebs/ache-gorge-atlas.git
+            <pre class="code-block" tabindex="0" role="region" aria-label="Reproducibility commands"><code>git clone https://github.com/J-Rebs/ache-gorge-atlas.git
 cd ache-gorge-atlas
 python3 scripts/fetch_raw_data.py       # downloads full paginated APIs + SHA-256 manifest
 python3 scripts/build_science_bundle.py # compiles public/data/{ache_4ey7,science_telemetry,literature,provenance}.json
 python3 -m unittest scripts/test_science_bundle.py
 
 npm install
-npm test        # parser, adversarial searchLiterature, speech formatter & JSON integrity tests
+npm test        # parser, adversarial searchLiterature, speech formatter &amp; JSON integrity tests
 npm run build   # strict TypeScript check + multi-page Vite build
-npm run preview # serves dist/ at http://localhost:4173</pre>
+npm run preview # serves dist/ at http://localhost:4173</code></pre>
 
             <h3>Database &amp; Model Licenses</h3>
             <div class="license-grid">
@@ -625,32 +626,33 @@ npm run preview # serves dist/ at http://localhost:4173</pre>
                 .map(
                   (a) => `
                     <div class="license-card">
-                      <a class="ext-link" style="width:fit-content;" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.name)} ↗</a>
+                      <a class="ext-link" style="width:fit-content;" href="${escapeHtml(safeHttpUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.name)} ↗</a>
                       <span class="license-note">${escapeHtml(a.license ?? 'Database attribution & usage policy.')}</span>
                     </div>
                   `,
                 )
                 .join('')}
               <div class="license-card">
-                <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/LFM3-1.7B-ONNX" target="_blank" rel="noopener">Liquid AI LFM3-1.7B-ONNX ↗</a>
+                <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/LFM3-1.7B-ONNX" target="_blank" rel="noopener noreferrer">Liquid AI LFM3-1.7B-ONNX ↗</a>
                 <span class="license-note">LFM Open License v1.0 (free for research/non-commercial &amp; companies under \$10M annual revenue; verify current terms on model card).</span>
               </div>
               <div class="license-card">
-                <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/LFM2.5-350M-ONNX" target="_blank" rel="noopener">Liquid AI LFM2.5-350M-ONNX ↗</a>
+                <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/LFM2.5-350M-ONNX" target="_blank" rel="noopener noreferrer">Liquid AI LFM2.5-350M-ONNX ↗</a>
                 <span class="license-note">LFM Open License v1.0 (compact fallback model; verify current terms on model card).</span>
               </div>
               <div class="license-card">
-                <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/Supertonic-TTS-2-ONNX" target="_blank" rel="noopener">Supertone Supertonic-TTS-2-ONNX ↗</a>
+                <a class="ext-link" style="width:fit-content;" href="https://huggingface.co/onnx-community/Supertonic-TTS-2-ONNX" target="_blank" rel="noopener noreferrer">Supertone Supertonic-TTS-2-ONNX ↗</a>
                 <span class="license-note">BigScience Open RAIL-M license (includes use-based restrictions; verify current terms on model card).</span>
               </div>
             </div>
           </section>
+          </main>
 
           <footer class="sources-footer glass-panel">
             <span>AChE Gorge Atlas · MIT-licensed experimental prototype built with Three.js, Vite &amp; Liquid AI LFM3.</span>
             <div style="display:flex;gap:14px;flex-wrap:wrap;">
               <a class="ext-link" href="./index.html">← 3D Atlas</a>
-              <a class="ext-link" href="https://github.com/J-Rebs/ache-gorge-atlas" target="_blank" rel="noopener">GitHub Repo ↗</a>
+              <a class="ext-link" href="https://github.com/J-Rebs/ache-gorge-atlas" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
             </div>
           </footer>
         </div>
@@ -662,12 +664,14 @@ npm run preview # serves dist/ at http://localhost:4173</pre>
       root.innerHTML = `
         <div class="sources-shell">
           ${renderTopBar()}
-          <div class="glass-panel sources-status-box">
-            <span class="material-symbols-outlined" style="font-size:28px;color:var(--accent-warm);">error</span>
-            <div style="font-family:var(--font-display);font-size:18px;font-weight:600;">Could not load data bundles</div>
-            <div style="font-size:13px;color:var(--text-secondary);max-width:48ch;">${escapeHtml(err instanceof Error ? err.message : String(err))}</div>
-            <a class="icon-btn primary" href="./index.html" style="margin-top:6px;">Back to 3D Atlas</a>
-          </div>
+          <main id="sources-main">
+            <div class="glass-panel sources-status-box">
+              <span class="material-symbols-outlined" aria-hidden="true" style="font-size:28px;color:var(--accent-warm);">error</span>
+              <div style="font-family:var(--font-display);font-size:18px;font-weight:600;">Could not load data bundles</div>
+              <div style="font-size:13px;color:var(--text-secondary);max-width:48ch;">${escapeHtml(err instanceof Error ? err.message : String(err))}</div>
+              <a class="icon-btn primary" href="./index.html" style="margin-top:6px;">Back to 3D Atlas</a>
+            </div>
+          </main>
         </div>
       `;
       bindThemeButtons();

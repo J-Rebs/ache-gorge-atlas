@@ -1495,6 +1495,6 @@ export class AcheScene {
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
     }
-    this.labelLayer.innerHTML = '';
+    this.labelLayer.replaceChildren();
   }
 }

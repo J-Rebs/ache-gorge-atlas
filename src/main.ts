@@ -2,6 +2,14 @@ import './styles/theme.css';
 import { AcheScene } from './scene/AcheScene.ts';
 import { LfmClient, partitionCitationSources } from './ai/client.ts';
 import {
+  applyThemeState,
+  escapeHtml,
+  readThemeState,
+  safeHttpUrl,
+  subscribeThemeChanges,
+  toggleColorMode,
+} from './theme.ts';
+import {
   EXPLORE_STARTER_PROMPTS,
   LAB_STARTER_PROMPTS,
   MODEL_PRESETS,
@@ -74,12 +82,20 @@ interface AppState {
   messages: ChatMessage[];
 }
 
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function safeReadStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeWriteStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
 }
 
 function withFocusPreserved(fn: () => void): void {
@@ -159,6 +175,9 @@ function renderDonepezilSvg(): string {
 }
 
 async function boot(): Promise<void> {
+  const initTheme = readThemeState();
+  applyThemeState(initTheme.family, initTheme.override, false);
+
   const app = document.getElementById('app')!;
   app.innerHTML = `
     <div class="loading-splash">
@@ -185,15 +204,13 @@ async function boot(): Promise<void> {
   const literature: LiteraturePaper[] = await literatureRes.json();
   const validPmids = new Set(literature.map((p) => p.pmid));
 
-  const savedTheme = (localStorage.getItem('ache-theme') as ThemeKey | null) ?? 'verde-light';
-  const [initFamily, initMode] = savedTheme.split('-') as [ThemeFamily, ColorMode];
-  const savedVoiceId = (localStorage.getItem('ache-neural-voice-id') as NeuralVoiceId | null) ?? 'F2';
+  const savedVoiceId = (safeReadStorage('ache-neural-voice-id') as NeuralVoiceId | null) ?? 'F2';
   const validVoiceId: NeuralVoiceId = NEURAL_VOICES.some((v) => v.id === savedVoiceId) ? savedVoiceId : 'F2';
-  const savedVoiceEnabled = localStorage.getItem('ache-voice-enabled') !== 'false';
+  const savedVoiceEnabled = safeReadStorage('ache-voice-enabled') !== 'false';
 
   const state: AppState = {
-    themeFamily: initFamily === 'azulejo' ? 'azulejo' : 'verde',
-    colorMode: initMode === 'dark' ? 'dark' : 'light',
+    themeFamily: initTheme.family,
+    colorMode: initTheme.mode,
     docentMode: 'explore',
     activeRegionId: structure.regions[0].id,
     selection: null,
@@ -251,7 +268,6 @@ async function boot(): Promise<void> {
   };
 
   const currentTheme = (): ThemeKey => `${state.themeFamily}-${state.colorMode}`;
-  document.documentElement.setAttribute('data-theme', currentTheme());
 
   let storyTimer: number | null = null;
   let activeVoiceStreamText = '';
@@ -286,9 +302,9 @@ async function boot(): Promise<void> {
     <div class="atlas-shell" id="atlas-shell" data-mobile-sheet="none" data-dock-open="false" data-left-collapsed="false" data-right-collapsed="false">
       <main class="scene-stage" id="scene-stage" aria-label="3D Acetylcholinesterase and Donepezil molecular viewer"></main>
       <div class="scene-labels" id="scene-labels"></div>
-      <div class="scene-legend glass-panel" id="scene-legend" aria-label="3D color legend"></div>
+      <div class="scene-legend glass-panel" id="scene-legend" role="region" aria-label="3D color legend"></div>
       <div class="hover-tooltip" id="hover-tooltip" hidden></div>
-      <div class="selection-popover glass-panel" id="selection-popover" hidden></div>
+      <div class="selection-popover glass-panel" id="selection-popover" role="region" aria-label="Selected structure details" hidden></div>
 
       <header class="top-bar glass-panel" id="top-bar"></header>
       <aside class="left-rail" id="left-rail" aria-label="Guided tour stops and layers"></aside>
@@ -331,7 +347,8 @@ async function boot(): Promise<void> {
     renderBottomDock();
     if (isMobile) renderMobileNav();
     window.setTimeout(() => {
-      document.getElementById(`lit-${pmid}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      document.getElementById(`lit-${pmid}`)?.scrollIntoView({ behavior, block: 'nearest' });
     }, 0);
   }
 
@@ -543,16 +560,36 @@ async function boot(): Promise<void> {
     },
   });
 
-  function applyTheme(family: ThemeFamily, mode: ColorMode): void {
+  function applyThemeFamily(family: ThemeFamily): void {
     state.themeFamily = family;
-    state.colorMode = mode;
-    const key = currentTheme();
-    document.documentElement.setAttribute('data-theme', key);
-    localStorage.setItem('ache-theme', key);
+    const key = applyThemeState(family, readThemeState().override, true);
     scene.applyTheme(key);
     renderTopBar();
     renderLegend();
   }
+
+  function handleColorModeToggle(): void {
+    const next = toggleColorMode(state.themeFamily, state.colorMode);
+    state.colorMode = next.mode;
+    scene.applyTheme(next.key);
+    renderTopBar();
+    renderLegend();
+  }
+
+  subscribeThemeChanges((next) => {
+    state.themeFamily = next.family;
+    state.colorMode = next.mode;
+    scene.applyTheme(next.key);
+    renderTopBar();
+    renderLegend();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.selection) {
+      state.selection = null;
+      renderSelectionPopover();
+    }
+  });
 
   function renderLegend(): void {
     if (state.layers.cpkColors) {
@@ -602,11 +639,11 @@ async function boot(): Promise<void> {
       topBarEl.innerHTML = `
         <div class="top-bar-inner">
           <div class="brand-group">
-            <div class="wordmark-tiles" aria-label="AChE">
+            <div class="wordmark-tiles" aria-hidden="true">
               <span class="wordmark-tile">A</span><span class="wordmark-tile">C</span><span class="wordmark-tile">H</span><span class="wordmark-tile">E</span>
             </div>
             <div style="min-width:0;">
-              <h1 class="brand-title">${state.docentMode === 'explore' ? 'Enzyme Gorge Atlas' : 'Gorge Atlas'}</h1>
+              <h1 class="brand-title"><span class="sr-only">AChE </span>${state.docentMode === 'explore' ? 'Enzyme Gorge Atlas' : 'Gorge Atlas'}</h1>
               <div class="brand-sub">${escapeHtml(subtitle)}</div>
             </div>
           </div>
@@ -616,15 +653,15 @@ async function boot(): Promise<void> {
               <span>${escapeHtml(statusText)}</span>
             </span>
             <a class="icon-btn" href="./sources.html" aria-label="Sources and methods">
-              <span class="material-symbols-outlined">menu_book</span>
+              <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
               <span class="hide-mobile">Sources &amp; Methods</span>
             </a>
             <button type="button" class="icon-btn" id="btn-theme-family" aria-label="Switch theme style">
-              <span class="material-symbols-outlined">palette</span>
+              <span class="material-symbols-outlined" aria-hidden="true">palette</span>
               <span class="hide-mobile">${state.themeFamily === 'verde' ? 'Verde Glass' : 'Azulejo'}</span>
             </button>
-            <button type="button" class="icon-btn" id="btn-color-mode" aria-label="Toggle light or dark mode">
-              <span class="material-symbols-outlined">${state.colorMode === 'dark' ? 'light_mode' : 'dark_mode'}</span>
+            <button type="button" class="icon-btn" id="btn-color-mode" aria-label="${state.colorMode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}">
+              <span class="material-symbols-outlined" aria-hidden="true">${state.colorMode === 'dark' ? 'light_mode' : 'dark_mode'}</span>
             </button>
           </div>
         </div>
@@ -632,11 +669,9 @@ async function boot(): Promise<void> {
       `;
 
       document.getElementById('btn-theme-family')?.addEventListener('click', () => {
-        applyTheme(state.themeFamily === 'verde' ? 'azulejo' : 'verde', state.colorMode);
+        applyThemeFamily(state.themeFamily === 'verde' ? 'azulejo' : 'verde');
       });
-      document.getElementById('btn-color-mode')?.addEventListener('click', () => {
-        applyTheme(state.themeFamily, state.colorMode === 'light' ? 'dark' : 'light');
-      });
+      document.getElementById('btn-color-mode')?.addEventListener('click', handleColorModeToggle);
     });
   }
 
@@ -654,13 +689,13 @@ async function boot(): Promise<void> {
           <span class="depth-pill" style="margin-left:5px;">${escapeHtml(sel.badge)}</span>
         </div>
         <button type="button" class="panel-collapse-btn" id="btn-close-sel" aria-label="Close selection">
-          <span class="material-symbols-outlined">close</span>
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
       <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.4;">${escapeHtml(sel.note)}</div>
       <div style="display:flex;gap:6px;">
         <button type="button" class="icon-btn primary" id="btn-ask-sel" style="height:28px;font-size:11.5px;">
-          <span class="material-symbols-outlined" style="font-size:15px;">forum</span><span>Ask Docent</span>
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">forum</span><span>Ask Docent</span>
         </button>
       </div>
     `;
@@ -697,29 +732,29 @@ async function boot(): Promise<void> {
 
     stepperEl.innerHTML = `
       <button type="button" class="stepper-btn" id="btn-step-prev" aria-label="Previous stop">
-        <span class="material-symbols-outlined">chevron_left</span>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
       </button>
       <div class="stepper-info">
         <span class="stepper-step">Stop ${idx + 1}/${structure.regions.length} · ${escapeHtml(region.depthAngstrom)}</span>
         <span class="stepper-title">${escapeHtml(title)}</span>${citationButtons}
       </div>
       <button type="button" class="stepper-btn" id="btn-step-next" aria-label="Next stop">
-        <span class="material-symbols-outlined">chevron_right</span>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
       </button>
-      <button type="button" class="stepper-btn play ${state.storyPlaying ? 'playing' : ''}" id="btn-play-story" aria-pressed="${state.storyPlaying}">
-        <span class="material-symbols-outlined" style="font-size:16px;">${state.storyPlaying ? 'stop' : 'play_arrow'}</span>
+      <button type="button" class="stepper-btn play ${state.storyPlaying ? 'playing' : ''}" id="btn-play-story">
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:16px;">${state.storyPlaying ? 'stop' : 'play_arrow'}</span>
         <span>${state.storyPlaying ? 'Stop' : 'Story'}</span>
       </button>
       ${
         state.hasCustomHighlight
-          ? `<button type="button" class="stepper-btn on" id="btn-clear-hl" title="Clear highlight">Clear</button>`
+          ? `<button type="button" class="stepper-btn on" id="btn-clear-hl" aria-label="Clear highlight" title="Clear highlight">Clear</button>`
           : ''
       }
       <div class="stepper-divider stepper-camera-tools"></div>
-      <button type="button" class="stepper-btn stepper-camera-tools" id="btn-zoom-out" aria-label="Zoom out"><span class="material-symbols-outlined" style="font-size:16px;">remove</span></button>
-      <button type="button" class="stepper-btn stepper-camera-tools" id="btn-zoom-in" aria-label="Zoom in"><span class="material-symbols-outlined" style="font-size:16px;">add</span></button>
-      <button type="button" class="stepper-btn stepper-camera-tools ${state.autoRotate ? 'on' : ''}" id="btn-autorotate" aria-label="Toggle auto-rotate" aria-pressed="${state.autoRotate}"><span class="material-symbols-outlined" style="font-size:16px;">360</span></button>
-      <button type="button" class="stepper-btn stepper-camera-tools" id="btn-cam-reset" aria-label="Reset camera"><span class="material-symbols-outlined" style="font-size:16px;">center_focus_strong</span></button>
+      <button type="button" class="stepper-btn stepper-camera-tools" id="btn-zoom-out" aria-label="Zoom out"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:16px;">remove</span></button>
+      <button type="button" class="stepper-btn stepper-camera-tools" id="btn-zoom-in" aria-label="Zoom in"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:16px;">add</span></button>
+      <button type="button" class="stepper-btn stepper-camera-tools ${state.autoRotate ? 'on' : ''}" id="btn-autorotate" aria-label="Toggle auto-rotate" aria-pressed="${state.autoRotate}"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:16px;">360</span></button>
+      <button type="button" class="stepper-btn stepper-camera-tools" id="btn-cam-reset" aria-label="Reset camera"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:16px;">center_focus_strong</span></button>
     `;
 
     document.getElementById('btn-step-prev')?.addEventListener('click', () => {
@@ -759,7 +794,7 @@ async function boot(): Promise<void> {
           <div class="panel-header">
             <span class="panel-title">${ex ? 'Canyon Stops' : 'Gorge Descent · 20 Å'}</span>
             <button type="button" class="panel-collapse-btn" id="btn-toggle-left" aria-label="Toggle stops panel" aria-expanded="${!state.leftCollapsed}">
-              <span class="material-symbols-outlined">${state.leftCollapsed ? 'chevron_right' : 'chevron_left'}</span>
+              <span class="material-symbols-outlined" aria-hidden="true">${state.leftCollapsed ? 'chevron_right' : 'chevron_left'}</span>
             </button>
           </div>
           <div class="rail-body">
@@ -796,7 +831,7 @@ async function boot(): Promise<void> {
                 <button type="button" class="layer-toggle ${state.layers.cpkColors ? 'on' : ''}" data-layer="cpkColors" aria-pressed="${state.layers.cpkColors}">CPK</button>
               </div>
               <button type="button" class="icon-btn" id="btn-reset-view" style="width:100%;margin-top:8px;">
-                <span class="material-symbols-outlined">restart_alt</span><span>Reset View</span>
+                <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span><span>Reset View</span>
               </button>
             </div>
           </div>
@@ -928,28 +963,31 @@ async function boot(): Promise<void> {
             .map((m) => `<button type="button" class="moiety-btn" data-moiety="${m.id}"><strong>${escapeHtml(m.name)}</strong><span>${escapeHtml(m.targetSite)}</span></button>`)
             .join('')}
         </div>
-        <table class="comp-table" aria-label="Human ChEMBL comparator drugs">
-          <thead><tr><th>Drug</th><th>Human AChE IC50 (n)</th><th>Human BChE IC50 (n)</th><th>Selectivity</th><th>Mechanism</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Donepezil</strong></td><td>${b.humanAcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountAche})</td><td>${b.humanBcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountBche})</td><td>${b.selectivityFoldOverBche ? `${Math.round(b.selectivityFoldOverBche)}× AChE` : '—'}</td><td>Reversible dual-site</td></tr>
-            ${d.comparators
-              .map((c) => {
-                const selLabel =
-                  c.humanAcheMedianIc50Nm && c.humanBcheMedianIc50Nm
-                    ? c.humanBcheMedianIc50Nm >= c.humanAcheMedianIc50Nm
-                      ? `${Math.round(c.humanBcheMedianIc50Nm / c.humanAcheMedianIc50Nm)}× AChE`
-                      : `${Math.round(c.humanAcheMedianIc50Nm / c.humanBcheMedianIc50Nm)}× BChE`
-                    : '—';
-                const covMark = c.isCovalentTimeDependent ? ' *' : '';
-                return `<tr><td><strong>${escapeHtml(c.name)}${covMark}</strong></td><td>${c.humanAcheMedianIc50Nm ?? '—'} nM (n=${c.humanAcheSampleCount})</td><td>${c.humanBcheMedianIc50Nm ?? '—'} nM (n=${c.humanBcheSampleCount})</td><td>${selLabel}</td><td>${escapeHtml(c.mechanismClass)}</td></tr>`;
-              })
-              .join('')}
-          </tbody>
-        </table>
+        <div class="comp-table-wrap" tabindex="0" role="region" aria-labelledby="comp-table-caption">
+          <table class="comp-table">
+            <caption id="comp-table-caption" class="sr-only">Human ChEMBL comparator drugs</caption>
+            <thead><tr><th scope="col">Drug</th><th scope="col">Human AChE IC50 (n)</th><th scope="col">Human BChE IC50 (n)</th><th scope="col">Selectivity</th><th scope="col">Mechanism</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Donepezil</th><td>${b.humanAcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountAche})</td><td>${b.humanBcheMedianIc50Nm ?? '—'} nM (n=${b.sampleCountBche})</td><td>${b.selectivityFoldOverBche ? `${Math.round(b.selectivityFoldOverBche)}× AChE` : '—'}</td><td>Reversible dual-site</td></tr>
+              ${d.comparators
+                .map((c) => {
+                  const selLabel =
+                    c.humanAcheMedianIc50Nm && c.humanBcheMedianIc50Nm
+                      ? c.humanBcheMedianIc50Nm >= c.humanAcheMedianIc50Nm
+                        ? `${Math.round(c.humanBcheMedianIc50Nm / c.humanAcheMedianIc50Nm)}× AChE`
+                        : `${Math.round(c.humanAcheMedianIc50Nm / c.humanBcheMedianIc50Nm)}× BChE`
+                      : '—';
+                  const covMark = c.isCovalentTimeDependent ? ' *' : '';
+                  return `<tr><th scope="row">${escapeHtml(c.name)}${covMark}</th><td>${c.humanAcheMedianIc50Nm ?? '—'} nM (n=${c.humanAcheSampleCount})</td><td>${c.humanBcheMedianIc50Nm ?? '—'} nM (n=${c.humanBcheSampleCount})</td><td>${selLabel}</td><td>${escapeHtml(c.mechanismClass)}</td></tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>
         ${b.covalentCaveat ? `<p style="font-size:10px;color:var(--accent-warm);margin:5px 0 0;">* ${escapeHtml(b.covalentCaveat)}</p>` : ''}
         <p style="font-size:10.5px;color:var(--text-secondary);margin:6px 0 0;"><strong>Selectivity basis:</strong> ${escapeHtml(b.bcheSelectivityBasis)} <strong>Toxin / drug classes:</strong> ${d.inhibitorClasses.map((ic) => `${escapeHtml(ic.name)} (${escapeHtml(ic.example)})`).join(' · ')}.</p>
         <div class="attribution-bar">
-          ${telemetry.attributions.map((a) => `<a href="${a.url}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>`).join(' · ')}
+          ${telemetry.attributions.map((a) => `<a href="${escapeHtml(safeHttpUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.name)}</a>`).join(' · ')}
         </div>
       `;
     }
@@ -1003,8 +1041,8 @@ async function boot(): Promise<void> {
             <div class="lit-takeaway">${escapeHtml(p.keyTakeaway)}</div>
             <div class="lit-actions">
               <button type="button" class="icon-btn" style="height:24px;font-size:10.5px;padding:0 7px;" data-focus-paper="${p.pmid}">Highlight 3D</button>
-              <a class="lit-link" href="${p.url}" target="_blank" rel="noopener">PubMed ↗</a>
-              ${p.doi ? `<a class="lit-link" href="https://doi.org/${encodeURIComponent(p.doi)}" target="_blank" rel="noopener">DOI ↗</a>` : ''}
+              <a class="lit-link" href="${escapeHtml(safeHttpUrl(p.url))}" target="_blank" rel="noopener noreferrer">PubMed ↗</a>
+              ${p.doi ? `<a class="lit-link" href="https://doi.org/${encodeURIComponent(p.doi)}" target="_blank" rel="noopener noreferrer">DOI ↗</a>` : ''}
             </div>
           </div>
         `,
@@ -1027,20 +1065,20 @@ async function boot(): Promise<void> {
         <div class="dock-tabs-bar">
           <div class="dock-tabs" role="tablist" aria-label="Scientific data tabs">
             <button type="button" role="tab" id="dock-tab-interactions" aria-controls="dock-panel" tabindex="${state.dockTab === 'interactions' ? '0' : '-1'}" aria-selected="${state.dockTab === 'interactions' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'interactions' && !state.dockCollapsed ? 'active' : ''}" data-tab="interactions">
-              <span class="material-symbols-outlined">hub</span>Interactions
+              <span class="material-symbols-outlined" aria-hidden="true">hub</span>Interactions
             </button>
             <button type="button" role="tab" id="dock-tab-chemistry" aria-controls="dock-panel" tabindex="${state.dockTab === 'chemistry' ? '0' : '-1'}" aria-selected="${state.dockTab === 'chemistry' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'chemistry' && !state.dockCollapsed ? 'active' : ''}" data-tab="chemistry">
-              <span class="material-symbols-outlined">science</span>Chemistry
+              <span class="material-symbols-outlined" aria-hidden="true">science</span>Chemistry
             </button>
             <button type="button" role="tab" id="dock-tab-genomics" aria-controls="dock-panel" tabindex="${state.dockTab === 'genomics' ? '0' : '-1'}" aria-selected="${state.dockTab === 'genomics' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'genomics' && !state.dockCollapsed ? 'active' : ''}" data-tab="genomics">
-              <span class="material-symbols-outlined">genetics</span>Genomics
+              <span class="material-symbols-outlined" aria-hidden="true">genetics</span>Genomics
             </button>
             <button type="button" role="tab" id="dock-tab-literature" aria-controls="dock-panel" tabindex="${state.dockTab === 'literature' ? '0' : '-1'}" aria-selected="${state.dockTab === 'literature' && !state.dockCollapsed}" class="tab-btn ${state.dockTab === 'literature' && !state.dockCollapsed ? 'active' : ''}" data-tab="literature">
-              <span class="material-symbols-outlined">menu_book</span>Sources (${literature.length})
+              <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Sources (${literature.length})
             </button>
           </div>
           <button type="button" class="panel-collapse-btn" id="btn-toggle-dock" aria-label="Toggle data dock" aria-expanded="${!state.dockCollapsed}">
-            <span class="material-symbols-outlined">${state.dockCollapsed ? 'expand_less' : 'expand_more'}</span>
+            <span class="material-symbols-outlined" aria-hidden="true">${state.dockCollapsed ? 'expand_less' : 'expand_more'}</span>
           </button>
         </div>
         <div class="dock-content" id="dock-panel" role="tabpanel" aria-labelledby="dock-tab-${state.dockTab}">${renderDockBody()}</div>
@@ -1129,10 +1167,10 @@ async function boot(): Promise<void> {
         <div class="chat-scroll" id="chat-scroll" role="log" aria-live="polite" aria-label="Conversation transcript"></div>
         <form class="chat-form" id="chat-form">
           <div class="chat-input-row">
-            <button type="button" class="icon-btn" id="btn-talk" aria-label="Press to talk"><span class="material-symbols-outlined">mic</span></button>
+            <button type="button" class="icon-btn" id="btn-talk" aria-label="Voice input"><span class="material-symbols-outlined" aria-hidden="true">mic</span></button>
             <label for="chat-input" class="sr-only">Ask a question about acetylcholinesterase or donepezil</label>
             <input type="text" class="chat-input" id="chat-input" placeholder="Ask anything about this enzyme…" autocomplete="off" />
-            <button type="submit" class="icon-btn primary" id="chat-send-btn" aria-label="Send message"><span class="material-symbols-outlined">arrow_upward</span></button>
+            <button type="submit" class="icon-btn primary" id="chat-send-btn" aria-label="Send message"><span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span></button>
           </div>
           <div class="chat-meta-row">
             <label><input type="checkbox" id="chk-thinking" ${state.enableThinking ? 'checked' : ''} />Reasoning trace</label>
@@ -1174,10 +1212,10 @@ async function boot(): Promise<void> {
     if (!el) return;
     el.innerHTML = `
       <button type="button" aria-pressed="${state.docentMode === 'explore'}" class="mode-btn ${state.docentMode === 'explore' ? 'active' : ''}" data-mode="explore">
-        <span class="material-symbols-outlined" style="font-size:15px;">auto_stories</span>Explore
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">auto_stories</span>Explore
       </button>
       <button type="button" aria-pressed="${state.docentMode === 'lab'}" class="mode-btn ${state.docentMode === 'lab' ? 'active' : ''}" data-mode="lab">
-        <span class="material-symbols-outlined" style="font-size:15px;">biotech</span>Lab Controls
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">biotech</span>Lab Controls
       </button>
     `;
     el.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
@@ -1210,7 +1248,7 @@ async function boot(): Promise<void> {
     if (!slot) return;
     const preset = MODEL_PRESETS.find((p) => p.id === state.modelId) ?? MODEL_PRESETS[0];
     const sendBtn = document.getElementById('chat-send-btn');
-    if (sendBtn) sendBtn.innerHTML = `<span class="material-symbols-outlined">${state.modelStatus === 'generating' ? 'stop' : 'arrow_upward'}</span>`;
+    if (sendBtn) sendBtn.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${state.modelStatus === 'generating' ? 'stop' : 'arrow_upward'}</span>`;
 
     const llmBadge =
       state.modelStatus === 'ready' || state.modelStatus === 'generating'
@@ -1309,8 +1347,8 @@ async function boot(): Promise<void> {
     const el = document.getElementById('voice-bar');
     if (!el) return;
     el.innerHTML = `
-      <button type="button" class="voice-chip ${state.voiceEnabled ? 'on' : ''}" id="btn-voice-toggle" aria-pressed="${state.voiceEnabled}">
-        <span class="material-symbols-outlined" style="font-size:14px;">${state.voiceEnabled ? 'volume_up' : 'volume_off'}</span>
+      <button type="button" class="voice-chip ${state.voiceEnabled ? 'on' : ''}" id="btn-voice-toggle">
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:14px;">${state.voiceEnabled ? 'volume_up' : 'volume_off'}</span>
         <span>${state.voiceEnabled ? 'Voice' : 'Muted'}</span>
       </button>
       <select class="model-select" id="voice-select" aria-label="Select voice" style="height:26px;padding:2px 6px;font-size:10px;min-width:128px;">
@@ -1322,14 +1360,14 @@ async function boot(): Promise<void> {
 
     document.getElementById('btn-voice-toggle')?.addEventListener('click', () => {
       state.voiceEnabled = !state.voiceEnabled;
-      localStorage.setItem('ache-voice-enabled', String(state.voiceEnabled));
+      safeWriteStorage('ache-voice-enabled', String(state.voiceEnabled));
       voice.setEnabled(state.voiceEnabled);
       renderVoiceBar();
     });
     document.getElementById('voice-select')?.addEventListener('change', (e) => {
       const next = (e.target as HTMLSelectElement).value as NeuralVoiceId;
       state.neuralVoiceId = next;
-      localStorage.setItem('ache-neural-voice-id', next);
+      safeWriteStorage('ache-neural-voice-id', next);
       voice.setNeuralVoiceId(next);
     });
     document.getElementById('btn-voice-preview')?.addEventListener('click', () => voice.previewVoice());
@@ -1345,9 +1383,10 @@ async function boot(): Promise<void> {
     const supported = voice.isSttSupported();
     btn.disabled = !supported;
     btn.title = supported ? (state.isListening ? 'Stop listening' : 'Press to talk') : 'Voice input unavailable in this browser';
+    btn.setAttribute('aria-label', supported ? 'Voice input' : 'Voice input unavailable in this browser');
     btn.classList.toggle('danger', state.isListening);
     btn.setAttribute('aria-pressed', String(state.isListening));
-    btn.innerHTML = `<span class="material-symbols-outlined">${state.isListening ? 'mic_off' : 'mic'}</span>`;
+    btn.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${state.isListening ? 'mic_off' : 'mic'}</span>`;
     btn.onclick = () => {
       if (!supported) return;
       if (state.isListening) {
@@ -1386,7 +1425,7 @@ async function boot(): Promise<void> {
         </div>
       </div>
       <button type="button" class="panel-collapse-btn" id="btn-toggle-right" aria-label="Toggle docent drawer" aria-expanded="${!state.rightCollapsed}">
-        <span class="material-symbols-outlined">${state.rightCollapsed ? 'chevron_left' : 'chevron_right'}</span>
+        <span class="material-symbols-outlined" aria-hidden="true">${state.rightCollapsed ? 'chevron_left' : 'chevron_right'}</span>
       </button>
     `;
 
@@ -1432,7 +1471,7 @@ async function boot(): Promise<void> {
               <span style="font-size:10px;color:var(--text-secondary);">${status}</span>
               <div style="display:flex;gap:8px;align-items:center;margin-top:2px;">
                 <button type="button" class="voice-chip" style="height:21px;font-size:9.5px;" data-src-hl="${paper.pmid}">Highlight 3D</button>
-                <a class="lit-link" href="${paper.url}" target="_blank" rel="noopener">PubMed ↗</a>
+                <a class="lit-link" href="${escapeHtml(safeHttpUrl(paper.url))}" target="_blank" rel="noopener noreferrer">PubMed ↗</a>
               </div>
             </div>
           `).join('')}
@@ -1506,10 +1545,10 @@ async function boot(): Promise<void> {
 
   function renderMobileNav(): void {
     mobileNavEl.innerHTML = `
-      <button type="button" class="mobile-nav-btn ${state.mobileSheet === 'none' ? 'active' : ''}" data-sheet="none" aria-pressed="${state.mobileSheet === 'none'}"><span class="material-symbols-outlined">view_in_ar</span><span>3D View</span></button>
-      <button type="button" class="mobile-nav-btn ${state.mobileSheet === 'docent' ? 'active' : ''}" data-sheet="docent" aria-pressed="${state.mobileSheet === 'docent'}"><span class="material-symbols-outlined">forum</span><span>Docent</span></button>
-      <button type="button" class="mobile-nav-btn ${state.mobileSheet === 'stops' ? 'active' : ''}" data-sheet="stops" aria-pressed="${state.mobileSheet === 'stops'}"><span class="material-symbols-outlined">route</span><span>Stops</span></button>
-      <button type="button" class="mobile-nav-btn ${state.mobileSheet === 'data' ? 'active' : ''}" data-sheet="data" aria-pressed="${state.mobileSheet === 'data'}"><span class="material-symbols-outlined">science</span><span>Data</span></button>
+      <button type="button" class="mobile-nav-btn ${state.mobileSheet === 'none' ? 'active' : ''}" data-sheet="none" aria-pressed="${state.mobileSheet === 'none'}"><span class="material-symbols-outlined" aria-hidden="true">view_in_ar</span><span>3D View</span></button>
+      <button type="button" class="mobile-nav-btn ${state.mobileSheet === 'docent' ? 'active' : ''}" data-sheet="docent" aria-pressed="${state.mobileSheet === 'docent'}"><span class="material-symbols-outlined" aria-hidden="true">forum</span><span>Docent</span></button>
+      <button type="button" class="mobile-nav-btn ${state.mobileSheet === 'stops' ? 'active' : ''}" data-sheet="stops" aria-pressed="${state.mobileSheet === 'stops'}"><span class="material-symbols-outlined" aria-hidden="true">route</span><span>Stops</span></button>
+      <button type="button" class="mobile-nav-btn ${state.mobileSheet === 'data' ? 'active' : ''}" data-sheet="data" aria-pressed="${state.mobileSheet === 'data'}"><span class="material-symbols-outlined" aria-hidden="true">science</span><span>Data</span></button>
     `;
     mobileNavEl.querySelectorAll<HTMLButtonElement>('[data-sheet]').forEach((btn) => {
       btn.addEventListener('click', () => {

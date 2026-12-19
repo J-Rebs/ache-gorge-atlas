@@ -7,9 +7,12 @@ html.sources-page,
 body.sources-page {
   height: auto;
   min-height: 100dvh;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: visible;
   scroll-behavior: smooth;
+}
+
+html.sources-page {
+  scroll-padding-top: 90px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -125,6 +128,11 @@ body.sources-page {
   line-height: 1.12;
   margin: 0;
   color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.sources-hero p {
+  text-wrap: pretty;
 }
 
 .sources-lead {
@@ -193,6 +201,7 @@ body.sources-page {
   letter-spacing: -0.015em;
   margin: 0;
   color: var(--text-primary);
+  text-wrap: balance;
 }
 
 .sources-section-title .material-symbols-outlined {
@@ -213,6 +222,7 @@ body.sources-page {
   font-size: 14.5px;
   line-height: 1.62;
   color: var(--text-secondary);
+  text-wrap: pretty;
 }
 
 .sources-section h3 {
@@ -235,6 +245,7 @@ body.sources-page {
   font-size: 13.5px;
   line-height: 1.55;
   color: var(--text-secondary);
+  text-wrap: pretty;
 }
 
 .callout.warm {
@@ -397,6 +408,7 @@ body.sources-page {
   line-height: 1.6;
   color: var(--text-primary);
   overflow-x: auto;
+  scrollbar-width: thin;
   white-space: pre;
 }
 
@@ -404,6 +416,7 @@ body.sources-page {
 .methods-table-wrap {
   width: 100%;
   overflow-x: auto;
+  scrollbar-width: thin;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--surface-card);
@@ -416,7 +429,7 @@ body.sources-page {
   text-align: left;
 }
 
-.methods-table th {
+.methods-table thead th {
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
@@ -427,6 +440,17 @@ body.sources-page {
   padding: 9px 11px;
   border-bottom: 1px solid var(--border-subtle);
   white-space: nowrap;
+  text-wrap: balance;
+}
+
+.methods-table tbody th {
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+  line-height: 1.45;
 }
 
 .methods-table td {
@@ -437,8 +461,16 @@ body.sources-page {
   line-height: 1.45;
 }
 
+.methods-table tr:last-child th,
 .methods-table tr:last-child td {
   border-bottom: none;
+}
+
+@supports not (scrollbar-color: auto) {
+  .methods-table-wrap,
+  .code-block {
+    scrollbar-width: auto;
+  }
 }
 
 .methods-table .mono {

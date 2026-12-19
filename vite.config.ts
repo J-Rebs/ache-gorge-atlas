@@ -13,7 +13,7 @@ export default defineConfig({
     exclude: ['@huggingface/transformers'],
   },
   build: {
-    target: 'es2022',
+    target: 'es2023',
     sourcemap: false,
     outDir: 'dist',
     emptyOutDir: true,
