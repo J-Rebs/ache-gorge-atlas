@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import {
   extractPmids,
+  PLAIN_REGION_STORY,
   parseLfm3Output,
   sanitizeStreamingText,
   searchLiterature,
@@ -125,6 +126,18 @@ test('searchLiterature returns exact verified papers for real AChE queries', () 
   assert.ok(searchLiterature(realLiterature, 'back door Trp84', 'back_door', 3).some((p) => p.pmid === '8122110'));
   assert.ok(searchLiterature(realLiterature, '4EY7 HOH931 water bridge', 'water_bridges', 2).some((p) => p.pmid === '23035744'));
   assert.ok(searchLiterature(realLiterature, 'amyloid nucleation Inestrosa', 'pas_entrance', 2).some((p) => p.pmid === '8608006'));
+});
+
+test('story narrations cite verified sources without unsupported turnover figures', () => {
+  for (const regionId of ['aromatic_gorge', 'acyl_pocket', 'catalytic_triad']) {
+    const story = PLAIN_REGION_STORY[regionId];
+    assert.ok(story.pmids && story.pmids.length > 0, `${regionId} needs a citation`);
+    for (const pmid of story.pmids) {
+      assert.ok(realLiterature.some((paper) => paper.pmid === pmid), `Unknown PMID:${pmid}`);
+    }
+  }
+  assert.ok(!PLAIN_REGION_STORY.catalytic_triad.narration.includes('5,000'));
+  assert.ok(!PLAIN_REGION_STORY.catalytic_triad.narration.includes('7,000'));
 });
 
 test('live static JSON schema integrity checks', () => {

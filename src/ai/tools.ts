@@ -152,7 +152,7 @@ export const LAB_STARTER_PROMPTS = [
   'Compare donepezil, galantamine & rivastigmine',
 ];
 
-export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendlyTagline: string; narration: string }> = {
+export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendlyTagline: string; narration: string; pmids?: string[] }> = {
   overview: {
     friendlyTitle: 'The 20 Å Molecular Canyon',
     friendlyTagline: '2 nm — ~50,000× thinner than a hair',
@@ -169,7 +169,8 @@ export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendl
     friendlyTitle: 'The Narrow Squeeze',
     friendlyTagline: 'Positively charged ring locks in',
     narration:
-      'Halfway down, the canyon narrows between aromatic rings. At body pH, donepezil’s middle nitrogen carries a positive charge, creating a strong cation-pi attraction with tyrosine 337 while phenylalanine 338 forms the opposite wall.',
+      'In the 4EY7 crystal, donepezil’s middle nitrogen carries a positive charge at body pH, creating a face-on cation-pi attraction with tyrosine 337; phenylalanine 338 forms the opposite wall.',
+    pmids: ['23035744'],
   },
   water_bridges: {
     friendlyTitle: 'Conserved Water Bridges',
@@ -181,7 +182,8 @@ export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendl
     friendlyTitle: 'The Lock & Latch',
     friendlyTagline: 'Selectivity gate & direct H-bond',
     narration:
-      'Inside this tight side pocket, phenylalanine 295 forms donepezil’s only direct hydrogen bond to the enzyme—just two point nine four angstroms. This tight fit also explains why donepezil strongly favors acetylcholinesterase over its cousin BChE.',
+      'Inside this tight side pocket, phenylalanine 295 forms donepezil’s only direct hydrogen bond to the enzyme—just two point nine four angstroms in 4EY7. This pocket helps govern substrate specificity; it is not, by itself, an explanation for donepezil’s AChE-versus-BChE selectivity.',
+    pmids: ['23035744'],
   },
   cas_choline_site: {
     friendlyTitle: 'The Canyon Floor',
@@ -193,7 +195,8 @@ export const PLAIN_REGION_STORY: Record<string, { friendlyTitle: string; friendl
     friendlyTitle: 'The Catalytic Trio',
     friendlyTagline: 'Where acetylcholine normally gets cleaved',
     narration:
-      'At the base sit serine 203, histidine 447, and glutamate 334. Normally each active site breaks down several thousand (~5,000–7,000) acetylcholine molecules a second—near the diffusion limit. In this inhibited crystal, serine 203 is rotated slightly away toward alanine 204.',
+      'At the base sit serine 203, histidine 447, and glutamate 334. Normally this relay breaks down acetylcholine many times each second; rates vary by species and assay. In this inhibited crystal, serine 203 is rotated slightly away toward alanine 204.',
+    pmids: ['23035744', '12197759'],
   },
   back_door: {
     friendlyTitle: 'The Secret Back Door',
@@ -222,7 +225,7 @@ Style & rules:
 
 Rules:
 - CALL focus_region, highlight_residues, or set_visual_layers whenever a question references structure, residues, waters, dimer, PTMs, or apo/bound state.
-- Ground quantitative claims in get_science_data / search_literature (strictly human Homo sapiens ChEMBL values). Note Ser203.OG–His447.NE2 = 3.97 Å is a flipped non-productive rotamer in 4EY7, and Phe338 (6.11 Å) is a steric wall rather than cation–π.
+- Ground quantitative claims in get_science_data / search_literature (strictly human Homo sapiens ChEMBL values). Note Ser203.OG–His447.NE2 is 3.97 Å in Chain A and 4.06 Å in Chain B of the donepezil-inhibited 4EY7 crystal; this flipped rotamer is non-productive and is not the canonical productive-complex H-bond. Phe338 (6.11 Å) is a steric wall rather than cation–π.
 - Clarify symptomatic-only AD relief where clinically relevant. Never invent PMIDs or distances. Cite retrieved papers inline as [PMID:xxxxxxxx].`;
 }
 

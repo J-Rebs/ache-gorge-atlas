@@ -33,7 +33,7 @@ KEY_RESIDUES: dict[int, dict[str, Any]] = {
     124: {"role": "gorge",    "label": "Tyr124", "note": "Mid-gorge aromatic lining residue (Gln119 in human BChE) shaping the narrow bottleneck above the active site."},
     133: {"role": "cas",      "label": "Tyr133", "note": "Polar/aromatic wall near the CAS floor adjacent to the transient back-door region."},
     202: {"role": "cas",      "label": "Glu202", "note": "Conserved ionizable residue flanking Ser203; protonation state strongly affects the His447 H-bond network (Wang et al., 2022)."},
-    203: {"role": "triad",    "label": "Ser203", "note": "Catalytic nucleophile (P22303 Ser234). In 4EY7 its OG is rotated away from His447 (3.97 Å) toward Ala204.N and Glu202.OE1 (reproduced in Chain B)."},
+    203: {"role": "triad",    "label": "Ser203", "note": "Catalytic nucleophile (P22303 Ser234). In the donepezil-inhibited 4EY7 crystal its OG is rotated away from His447 toward Ala204.N and Glu202.OE1; this is a non-productive inhibited-state rotamer, not the canonical productive-complex H-bond."},
     204: {"role": "oxyanion", "label": "Ala204", "note": "Third backbone amide NH in the oxyanion hole; donates a strained intramolecular (i, i+1) H-bond (N–H···OG) to flipped Ser203.OG in 4EY7."},
     236: {"role": "acyl",     "label": "Trp236", "note": "Hydrophobic wall supporting the acyl pocket behind Ser203."},
     286: {"role": "pas",      "label": "Trp286", "note": "Signature PAS anchor (replaced by Ala277 in human BChE); π–π stacks with donepezil's dimethoxyindanone ring."},
@@ -240,7 +240,11 @@ def infer_bonds_typed(atoms: list[dict[str, Any]], resn: str | None = None, is_e
                 elif pair in E20_AROMATIC_PAIRS:
                     order = 1.5
             else:
-                if pair == frozenset(("C", "O")):
+                if resn in ("NAG", "FUC"):
+                    # NAG's N-acetyl carbonyl is the only double bond in these resolved sugars.
+                    if resn == "NAG" and pair == frozenset(("C7", "O7")):
+                        order = 2
+                elif pair == frozenset(("C", "O")):
                     order = 2
                 # Resonance-delocalized carboxylates: bond order 1.5 for BOTH C–O bonds
                 elif resn == "ASP" and pair in (frozenset(("CG", "OD1")), frozenset(("CG", "OD2"))):
@@ -263,6 +267,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
     ssbonds_raw: list[tuple[str, int, int, float]] = []
     missing_res_raw: dict[str, list[tuple[int, str]]] = {"A": [], "B": []}
     glycan_links: dict[tuple[str, int], tuple[str, int, str]] = {}  # (gly_ch, gly_resi) -> (prot_ch, prot_resi, prot_resn)
+    glycan_link_records_raw: list[dict[str, Any]] = []
     title_parts: list[str] = []
     resolution = 2.35
     method = "X-RAY DIFFRACTION"
@@ -311,6 +316,11 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
             r2, ch2, seq2 = line[47:50].strip(), line[51:52], line[52:56].strip()
             if seq1.isdigit() and seq2.isdigit():
                 s1, s2 = int(seq1), int(seq2)
+                if r1 in ("NAG", "FUC") or r2 in ("NAG", "FUC"):
+                    glycan_link_records_raw.append({
+                        "atom1": line[12:16].strip(), "resn1": r1, "chain1": ch1, "resi1": s1,
+                        "atom2": line[42:46].strip(), "resn2": r2, "chain2": ch2, "resi2": s2,
+                    })
                 if r1 == "ASN" and r2 in ("NAG", "FUC"):
                     glycan_links[(ch2, s2)] = (ch1, s1, r1)
                 elif r2 == "ASN" and r1 in ("NAG", "FUC"):
@@ -417,9 +427,10 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
     residues_raw: dict[int, list[dict[str, Any]]] = {}
     res_names: dict[int, str] = {}
     sg_atoms: dict[tuple[str, int], list[float]] = {}
-    glycan_clusters_raw: dict[tuple[str, int, str], list[list[float]]] = {}
+    glycan_clusters_raw: dict[tuple[str, int, str], list[dict[str, Any]]] = {}
     prot_a_bfactors: list[float] = []
     chain_b_check_atoms: dict[tuple[str, int, str], list[float]] = {}
+    asn_nd2: dict[tuple[str, int], list[float]] = {}
 
     for line in lines:
         rec = line[:6].strip()
@@ -444,8 +455,13 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
         if elem == "H":
             continue
 
+        if rec == "ATOM" and res_name == "ASN" and atom_name == "ND2" and ch in ("A", "B"):
+            asn_nd2[(ch, resi)] = [x, y, z]
+
         if rec == "HETATM" and res_name in ("NAG", "FUC"):
-            glycan_clusters_raw.setdefault((ch, resi, res_name), []).append([x, y, z])
+            glycan_clusters_raw.setdefault((ch, resi, res_name), []).append({
+                "name": atom_name, "elem": elem, "pos": [x, y, z],
+            })
             continue
 
         if ch in ("C", "D"):
@@ -530,7 +546,9 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
             })
 
     glycans: list[dict[str, Any]] = []
-    for (ch, resi, rname), pts in sorted(glycan_clusters_raw.items()):
+    glycan_atom_lookup: dict[tuple[str, int, str, str], dict[str, Any]] = {}
+    glycan_parent_by_key: dict[tuple[str, int], str] = {}
+    for (ch, resi, rname), raw_atoms in sorted(glycan_clusters_raw.items()):
         parent_info = glycan_links.get((ch, resi))
         if parent_info:
             parent_ch, parent_resi, parent_resn = parent_info
@@ -538,14 +556,58 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
         else:
             parent_ch = "A" if ch == "C" else "B"
             attached = f"Chain {parent_ch}"
+        atoms = [{**a, "pos": shift(a["pos"])} for a in raw_atoms]
+        glycan_id = f"{rname}{resi}_{ch}"
         glycans.append({
-            "id": f"{rname}{resi}_{ch}",
+            "id": glycan_id,
             "name": f"{rname} {resi}",
             "chain": ch,
             "parentChain": parent_ch,
             "attachedResidue": attached,
-            "pos": shift(centroid(pts)),
-            "atomCount": len(pts),
+            "pos": shift(centroid([a["pos"] for a in raw_atoms])),
+            "atomCount": len(atoms),
+            "atoms": atoms,
+            "bonds": infer_bonds_typed(atoms, resn=rname),
+        })
+        glycan_parent_by_key[(ch, resi)] = parent_ch
+        for atom in atoms:
+            glycan_atom_lookup[(ch, resi, rname, atom["name"])] = atom
+
+    glycan_links_out: list[dict[str, Any]] = []
+    for link in glycan_link_records_raw:
+        endpoints: list[list[float]] = []
+        labels: list[str] = []
+        for suffix in ("1", "2"):
+            chain = link[f"chain{suffix}"]
+            resi = link[f"resi{suffix}"]
+            resn = link[f"resn{suffix}"]
+            atom_name = link[f"atom{suffix}"]
+            atom = glycan_atom_lookup.get((chain, resi, resn, atom_name))
+            if atom:
+                endpoints.append(atom["pos"])
+            elif resn == "ASN" and atom_name == "ND2" and (chain, resi) in asn_nd2:
+                endpoints.append(shift(asn_nd2[(chain, resi)]))
+            else:
+                break
+            label_resn = resn.title() if resn == "ASN" else resn
+            labels.append(f"{label_resn}{resi}.{atom_name} (Chain {chain})")
+        if len(endpoints) != 2:
+            continue
+        if link["resn1"] == "ASN":
+            parent_ch = link["chain1"]
+        elif link["resn2"] == "ASN":
+            parent_ch = link["chain2"]
+        else:
+            parent_ch = glycan_parent_by_key[(link["chain1"], link["resi1"])]
+        glycan_links_out.append({
+            "id": f"glycan_link_{len(glycan_links_out) + 1}",
+            "parentChain": parent_ch,
+            "kind": "asn" if "ASN" in (link["resn1"], link["resn2"]) else "glycosidic",
+            "from": labels[0],
+            "to": labels[1],
+            "p1": endpoints[0],
+            "p2": endpoints[1],
+            "distance": round(dist3(endpoints[0], endpoints[1]), 2),
         })
 
     ligand_atoms = [{**a, "pos": shift(a["pos"])} for a in e20_raw]
@@ -806,11 +868,12 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
         key=lambda oname: dist3(res_raw_map[(334, oname)], res_raw_map[(447, "ND1")]),
     )
     d_h447_e334 = dist3(res_raw_map[(447, "ND1")], res_raw_map[(334, glu_oxy_name)])
+    b_s203_h447 = dist3(chain_b_check_atoms[("SER", 203, "OG")], chain_b_check_atoms[("HIS", 447, "NE2")])
 
     add_interaction(
         "tr_ser203_his447", "triad_perturbed", "Ser203.OG", "His447.NE2",
         res_raw_map[(203, "OG")], res_raw_map[(447, "NE2")],
-        f"Non-productive flipped rotamer in 4EY7 ({d_s203_h447:.2f} Å exceeds canonical ~2.8 Å H-bond; independently reproduced in Chain B).",
+        f"Non-productive flipped rotamer in the donepezil-inhibited 4EY7 crystal (2.35 Å): Chain A {d_s203_h447:.2f} Å and Chain B {b_s203_h447:.2f} Å from His447.NE2. This is longer than the ~2.6–2.8 Å H-bond typical of a productive Michaelis complex, not a catalytic H-bond in this inhibited state.",
     )
     add_interaction(
         "tr_ser203_ala204", "hbond", "Ser203.OG", "Ala204.N",
@@ -829,7 +892,6 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
     )
 
     # Chain A vs Chain B NCS cross-check
-    b_s203_h447 = dist3(chain_b_check_atoms[("SER", 203, "OG")], chain_b_check_atoms[("HIS", 447, "NE2")])
     b_e20_o24 = next((v for k, v in chain_b_check_atoms.items() if k[0] == "E20" and k[2] == "O24"), None)
     b_phe295_o24 = dist3(chain_b_check_atoms[("PHE", 295, "N")], b_e20_o24) if b_e20_o24 is not None else 0.0
 
@@ -939,7 +1001,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
             "title": "Catalytic Triad",
             "depthAngstrom": "19–20 Å",
             "subtitle": "Ser203–His447–Glu334 & Rotamer",
-            "summary": f"Ser203–His447–Glu334 (P22303: Ser234–His478–Glu365). In 4EY7, Ser203.OG is flipped {d_s203_h447:.2f} Å from His447 toward Ala204.N ({d_s203_a204:.2f} Å, strained i,i+1) and Glu202.OE1 ({d_s203_e202:.2f} Å); His447–Glu334 holds {d_h447_e334:.2f} Å.",
+            "summary": f"Ser203–His447–Glu334 (P22303: Ser234–His478–Glu365). In the donepezil-inhibited 4EY7 crystal (2.35 Å), Ser203.OG is flipped {d_s203_h447:.2f} Å from His447 in Chain A ({b_s203_h447:.2f} Å in Chain B), toward Ala204.N ({d_s203_a204:.2f} Å, strained i,i+1) and Glu202.OE1 ({d_s203_e202:.2f} Å); this is not the productive-complex catalytic H-bond. His447–Glu334 holds {d_h447_e334:.2f} Å.",
             "cameraPos": triad_cam,
             "target": triad_tgt,
             "highlightResidues": ["SER203", "HIS447", "GLU334", "GLY121", "GLY122", "ALA204", "GLU202"],
@@ -993,6 +1055,7 @@ def parse_pdb_4ey7(pdb_path: Path) -> dict[str, Any]:
         "dimerBackbone": dimer_backbone,
         "disulfides": disulfides,
         "glycans": glycans,
+        "glycanLinks": glycan_links_out,
         "residues": residues_out,
         "interResidueBonds": inter_residue_bonds,
         "ligand": {

@@ -93,6 +93,37 @@ class OutputBundleIntegrityTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.structure["metadata"]["missingLoops"]), 4)
         self.assertEqual(len(self.structure["disulfides"]), 6)
 
+    def test_glycan_atoms_and_pdb_links(self) -> None:
+        glycans = self.structure["glycans"]
+        self.assertEqual(len(glycans), 7)
+        for glycan in glycans:
+            self.assertEqual(glycan["atomCount"], len(glycan["atoms"]))
+            self.assertTrue(glycan["bonds"])
+            for i, j, order in glycan["bonds"]:
+                self.assertIn(order, (1, 2))
+                self.assertLess(i, len(glycan["atoms"]))
+                self.assertLess(j, len(glycan["atoms"]))
+            if glycan["name"].startswith("NAG"):
+                carbonyl = next(
+                    (i, j, order)
+                    for i, j, order in glycan["bonds"]
+                    if {glycan["atoms"][i]["name"], glycan["atoms"][j]["name"]} == {"C7", "O7"}
+                )
+                self.assertEqual(carbonyl[2], 2)
+
+        links = self.structure["glycanLinks"]
+        self.assertEqual(len(links), 7)
+        asn_links = [link for link in links if link["kind"] == "asn"]
+        self.assertEqual(len(asn_links), 3)
+        for link in links:
+            self.assertAlmostEqual(bsb.dist3(link["p1"], link["p2"]), link["distance"], delta=0.02)
+            self.assertGreaterEqual(link["distance"], 1.4)
+            self.assertLessEqual(link["distance"], 1.5)
+        for link in asn_links:
+            self.assertIn(".ND2", link["from"])
+            self.assertIn(".C1", link["to"])
+        self.assertEqual(len([link for link in links if link["kind"] == "glycosidic"]), 4)
+
     def test_chembl_full_paginated_counts(self) -> None:
         b = self.telemetry["bioactivity"]
         self.assertGreater(b["sampleCountAche"], 30)

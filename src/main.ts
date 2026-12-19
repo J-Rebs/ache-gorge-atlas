@@ -146,10 +146,10 @@ function renderDonepezilSvg(): string {
         <text x="191" y="53" font-size="9.5" font-weight="700" font-family="var(--font-mono)" fill="var(--accent-water)">NH⁺</text>
         <text x="145" y="98" font-size="9" font-family="var(--font-mono)" fill="var(--accent-ochre)">Piperidine</text>
       </g>
-      <!-- Benzyl (clickable) — clean ~120° methylene vertex at (233,59) -->
+      <!-- Benzyl (clickable) — methylene vertex at (233,63), attached to the ring vertex (254,60) -->
       <g class="chem-moiety-hit" data-svg-moiety="benzyl">
-        <line x1="213" y1="50" x2="233" y2="59" stroke="var(--accent-warm)" stroke-width="2" />
-        <line x1="233" y1="59" x2="254" y2="50" stroke="var(--accent-warm)" stroke-width="2" />
+        <line x1="213" y1="50" x2="233" y2="63" stroke="var(--accent-warm)" stroke-width="2" />
+        <line x1="233" y1="63" x2="254" y2="60" stroke="var(--accent-warm)" stroke-width="2" />
         <polygon points="254,40 272,30 290,40 290,60 272,70 254,60" fill="none" stroke="var(--accent-warm)" stroke-width="2" />
         <circle cx="272" cy="50" r="10" fill="none" stroke="var(--accent-warm)" stroke-width="1" stroke-dasharray="3 2" />
         <text x="255" y="98" font-size="9" font-family="var(--font-mono)" fill="var(--accent-warm)">Benzyl</text>
@@ -658,6 +658,9 @@ async function boot(): Promise<void> {
     const region = structure.regions[idx];
     const story = PLAIN_REGION_STORY[region.id];
     const title = state.docentMode === 'explore' && story ? story.friendlyTitle : region.title;
+    const citationButtons = story?.pmids?.length
+      ? `<span style="display:inline-flex;gap:4px;margin-left:6px;">${story.pmids.map((pmid) => `<button type="button" class="pmid-inline" data-story-pmid="${pmid}" aria-label="Open PMID:${pmid}">PMID:${pmid}</button>`).join('')}</span>`
+      : '';
 
     stepperEl.innerHTML = `
       <button type="button" class="stepper-btn" id="btn-step-prev" aria-label="Previous stop">
@@ -665,7 +668,7 @@ async function boot(): Promise<void> {
       </button>
       <div class="stepper-info">
         <span class="stepper-step">Stop ${idx + 1}/${structure.regions.length} · ${escapeHtml(region.depthAngstrom)}</span>
-        <span class="stepper-title">${escapeHtml(title)}</span>
+        <span class="stepper-title">${escapeHtml(title)}${citationButtons}</span>
       </div>
       <button type="button" class="stepper-btn" id="btn-step-next" aria-label="Next stop">
         <span class="material-symbols-outlined">chevron_right</span>
@@ -695,6 +698,16 @@ async function boot(): Promise<void> {
       goToRegion(structure.regions[(idx + 1) % structure.regions.length].id);
     });
     document.getElementById('btn-play-story')?.addEventListener('click', toggleStory);
+    stepperEl.querySelectorAll<HTMLButtonElement>('[data-story-pmid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pmid = btn.dataset.storyPmid!;
+        state.highlightedPmids = new Set([pmid]);
+        state.dockTab = 'literature';
+        state.dockCollapsed = false;
+        renderBottomDock();
+        document.getElementById(`lit-${pmid}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
     document.getElementById('btn-clear-hl')?.addEventListener('click', () => goToRegion(state.activeRegionId));
     document.getElementById('btn-zoom-in')?.addEventListener('click', () => scene.zoomBy(0.76));
     document.getElementById('btn-zoom-out')?.addEventListener('click', () => scene.zoomBy(1.3));
@@ -1518,8 +1531,8 @@ async function boot(): Promise<void> {
       state.dockTab = 'chemistry';
       state.dockCollapsed = false;
       renderBottomDock();
-      sources = searchLiterature(literature, '4EY7 PAS Trp286', 'pas_entrance', 2);
-      reply = `${telemetry.bioactivity.bcheSelectivityBasis} (Full human ChEMBL median AChE/BChE selectivity ≈ ${telemetry.bioactivity.selectivityFoldOverBche ? Math.round(telemetry.bioactivity.selectivityFoldOverBche) : '—'}×.)`;
+      sources = searchLiterature(literature, 'Phe295', 'acyl_pocket', 2);
+      reply = `${telemetry.bioactivity.bcheSelectivityBasis} (Full human ChEMBL median AChE/BChE selectivity ≈ ${telemetry.bioactivity.selectivityFoldOverBche ? Math.round(telemetry.bioactivity.selectivityFoldOverBche) : '—'}×.)${state.docentMode === 'lab' ? ' 4EY7 structural context [PMID:23035744].' : ''}`;
     } else if (q.includes('gtex') || q.includes('tissue') || q.includes('expression') || q.includes('gene') || q.includes('isoform')) {
       state.dockTab = 'genomics';
       state.dockCollapsed = false;
@@ -1533,10 +1546,13 @@ async function boot(): Promise<void> {
     } else if (q.includes('triad') || q.includes('trio') || q.includes('rotamer')) {
       goToRegion('catalytic_triad');
       tools.push({ name: 'focus_region', args: { region_id: 'catalytic_triad' }, summary: 'Flew to Catalytic Triad (19–20 Å)' });
-      sources = searchLiterature(literature, 'catalytic triad Ser203 Glu202', 'catalytic_triad', 2);
+      sources = [
+        ...searchLiterature(literature, '4EY7 donepezil Ser203', 'catalytic_triad', 1),
+        ...searchLiterature(literature, 'QM/MM catalytic triad oxyanion hole', 'catalytic_triad', 1),
+      ];
       reply = state.docentMode === 'explore'
-        ? "At the bottom sit **Serine 203**, **Histidine 447**, and **Glutamate 334** — the enzyme's chemical scissors. Normally each active site breaks down **~5,000–7,000** acetylcholine molecules a second; in this inhibited crystal, Serine 203 is rotated slightly away toward Alanine 204."
-        : `In PDB 4EY7 (mature numbering = UniProt P22303 − 31 aa), **Ser203.OG** is rotated **${ixDist('tr_ser203_his447', '3.97')} Å** from **His447.NE2** (non-productive rotamer) and instead contacts **Ala204.N** (${ixDist('tr_ser203_ala204', '2.69')} Å) and **Glu202.OE1** (${ixDist('tr_ser203_glu202', '2.98')} Å), while **His447–Glu334** holds ${ixDist('tr_his447_glu334', '2.76')} Å [PMID:23035744]. Mouse QM/MM studies dissect the catalytic barrier [PMID:12197759].`;
+        ? "At the bottom sit **Serine 203**, **Histidine 447**, and **Glutamate 334** — the enzyme's chemical scissors. Normally this relay breaks down acetylcholine many times each second; rates vary by species and assay. In this inhibited crystal, Serine 203 is rotated slightly away toward Alanine 204."
+        : `In PDB 4EY7 (mature numbering = UniProt P22303 − 31 aa), **Ser203.OG** is rotated **${ixDist('tr_ser203_his447', '3.97')} Å** from **His447.NE2** in this donepezil-inhibited 2.35 Å crystal (Chain B: ${structure.metadata.ncsCheck?.chainB_ser203_his447?.toFixed(2) ?? '—'} Å), not the productive catalytic H-bond. It instead contacts **Ala204.N** (${ixDist('tr_ser203_ala204', '2.69')} Å) and **Glu202.OE1** (${ixDist('tr_ser203_glu202', '2.98')} Å), while **His447–Glu334** holds ${ixDist('tr_his447_glu334', '2.76')} Å [PMID:23035744]. Mouse QM/MM studies dissect the catalytic barrier [PMID:12197759].`;
     } else if (q.includes('without the drug') || q.includes('hide donepezil') || q.includes('hide drug') || q.includes('apo gorge') || q.includes('open canyon')) {
       state.layers = { ...state.layers, showLigand: false };
       scene.setLayers({ showLigand: false });

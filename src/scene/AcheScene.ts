@@ -282,7 +282,7 @@ export class AcheScene {
   private backboneMats: { ss: 'H' | 'E' | 'C'; mat: THREE.MeshPhysicalMaterial }[] = [];
   private dimerMat: THREE.MeshPhysicalMaterial | null = null;
   private disulfideMats: THREE.MeshStandardMaterial[] = [];
-  private glycanMats: THREE.MeshStandardMaterial[] = [];
+  private glycanMats: { mat: THREE.MeshStandardMaterial; elem: string }[] = [];
   private gorgeMat: THREE.MeshPhysicalMaterial | null = null;
   private residueBundles = new Map<string, ResidueGroupBundle>();
   private ligandAtoms: LigandAtomBundle[] = [];
@@ -638,29 +638,66 @@ export class AcheScene {
       this.disulfideMats.push(mat);
     }
 
-    const glyGeom = new THREE.DodecahedronGeometry(1.15, 0);
-    for (const g of this.data.glycans ?? []) {
-      const parentChain = g.parentChain ?? 'A';
-      const targetGroup = parentChain === 'B' ? this.ptmGroupB : this.ptmGroupA;
+    const glycanSphereGeom = new THREE.SphereGeometry(0.24, 14, 14);
+    const glycanHetSphereGeom = new THREE.SphereGeometry(0.28, 16, 16);
+    const makeGlycanMat = (elem = 'C'): THREE.MeshStandardMaterial => {
       const mat = new THREE.MeshStandardMaterial({
-        color: pal.glycanColor,
+        color: this.elementColor(elem, pal.glycanColor, pal),
         roughness: 0.35,
         metalness: 0.08,
         transparent: true,
         opacity: 0.85,
       });
-      const mesh = new THREE.Mesh(glyGeom, mat);
-      mesh.position.set(...g.pos);
-      mesh.userData.selection = {
+      this.glycanMats.push({ mat, elem });
+      return mat;
+    };
+
+    for (const g of this.data.glycans ?? []) {
+      const parentChain = g.parentChain ?? 'A';
+      const targetGroup = parentChain === 'B' ? this.ptmGroupB : this.ptmGroupA;
+      const selection: SceneSelection = {
         kind: 'residue',
         id: g.id,
         title: `N-Glycan · ${g.name}`,
         badge: `${g.attachedResidue || `Chain ${g.chain}`} · ${g.atomCount} atoms`,
         note: 'Resolved monosaccharide from PDB 4EY7 LINK records (glycosylation requires eukaryotic expression such as HEK-293 cells).',
+      };
+      const atomMats = new Map<string, THREE.MeshStandardMaterial>();
+      const bondMat = makeGlycanMat();
+      for (const atom of g.atoms) {
+        if (!atomMats.has(atom.elem)) atomMats.set(atom.elem, makeGlycanMat(atom.elem));
+        const mesh = new THREE.Mesh(atom.elem === 'C' ? glycanSphereGeom : glycanHetSphereGeom, atomMats.get(atom.elem)!);
+        mesh.position.set(...atom.pos);
+        mesh.userData.selection = selection;
+        targetGroup.add(mesh);
+        this.pickables.push(mesh);
+      }
+      for (const [i, j, order] of g.bonds) {
+        this.addTypedBond(
+          targetGroup,
+          this.toVec3(g.atoms[i].pos),
+          this.toVec3(g.atoms[j].pos),
+          0.09,
+          order ?? 1,
+          bondMat,
+          selection,
+        );
+      }
+    }
+
+    for (const link of this.data.glycanLinks ?? []) {
+      const targetGroup = link.parentChain === 'B' ? this.ptmGroupB : this.ptmGroupA;
+      const mat = makeGlycanMat();
+      const mesh = this.buildCylinderBetween(this.toVec3(link.p1), this.toVec3(link.p2), 0.11, mat, 8);
+      mesh.userData.selection = {
+        kind: 'residue',
+        id: link.id,
+        title: link.kind === 'asn' ? 'N-glycosidic Asn–sugar bond' : 'Glycosidic sugar–sugar bond',
+        badge: `${link.distance.toFixed(2)} Å · ${link.from} ↔ ${link.to}`,
+        note: 'Covalent connection read directly from the PDB 4EY7 LINK record.',
       } satisfies SceneSelection;
       targetGroup.add(mesh);
       this.pickables.push(mesh);
-      this.glycanMats.push(mat);
     }
     this.ptmGroupA.visible = false;
     this.ptmGroupB.visible = false;
@@ -748,6 +785,22 @@ export class AcheScene {
     const pal = PALETTES[this.theme];
     const sphereGeom = new THREE.SphereGeometry(0.24, 14, 14);
     const hetSphereGeom = new THREE.SphereGeometry(0.28, 16, 16);
+    const aromaticRings: Record<string, Set<string>[]> = {
+      PHE: [new Set(['CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ'])],
+      TYR: [new Set(['CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ'])],
+      TRP: [
+        new Set(['CG', 'CD1', 'NE1', 'CE2', 'CD2']),
+        new Set(['CD2', 'CE2', 'CZ2', 'CH2', 'CZ3', 'CE3']),
+      ],
+      HIS: [new Set(['CG', 'ND1', 'CD2', 'CE1', 'NE2'])],
+    };
+    const ringCentroid = (res: ResidueRecord, ring: Set<string>): THREE.Vector3 | undefined => {
+      const pts = res.atoms.filter((a) => ring.has(a.name)).map((a) => this.toVec3(a.pos));
+      if (pts.length === 0) return undefined;
+      const center = new THREE.Vector3();
+      pts.forEach((p) => center.add(p));
+      return center.divideScalar(pts.length);
+    };
 
     for (const res of this.data.residues) {
       const group = new THREE.Group();
@@ -790,14 +843,18 @@ export class AcheScene {
           transparent: true,
           opacity: 0.9,
         });
-        // Use residue side-chain center for aromatic rings, or neighbor atom for carbonyl/carboxylate planarity
+        // Use the containing ring (or the local carbonyl/carboxylate plane) for secondary rails.
         let planeRef: THREE.Vector3 | undefined;
-        if (order === 1.5 || order >= 2) {
-          if (res.resn === 'ASP' || res.resn === 'GLU') {
-            planeRef = this.toVec3(
-              res.atoms.find((a) => (res.resn === 'ASP' ? a.name === 'OD2' || a.name === 'OD1' : a.name === 'OE2' || a.name === 'OE1') && a.name !== ai.name && a.name !== aj.name)?.pos ?? res.center,
-            );
-          } else if (ai.name === 'C' || aj.name === 'C') {
+        const isBackboneCarbonyl = (ai.name === 'C' && aj.name === 'O') || (ai.name === 'O' && aj.name === 'C');
+        if (!isBackboneCarbonyl && (res.resn === 'ASP' || res.resn === 'GLU') && (order === 1.5 || order >= 2)) {
+          planeRef = this.toVec3(
+            res.atoms.find((a) => (res.resn === 'ASP' ? a.name === 'OD2' || a.name === 'OD1' : a.name === 'OE2' || a.name === 'OE1') && a.name !== ai.name && a.name !== aj.name)?.pos ?? res.center,
+          );
+        } else if (order === 1.5) {
+          const ring = aromaticRings[res.resn]?.find((names) => names.has(ai.name) && names.has(aj.name));
+          if (ring) planeRef = ringCentroid(res, ring);
+        } else if (order >= 2) {
+          if (isBackboneCarbonyl || ai.name === 'C' || aj.name === 'C') {
             const caAtom = res.atoms.find((a) => a.name === 'CA');
             if (caAtom) planeRef = this.toVec3(caAtom.pos);
           } else {
@@ -1048,7 +1105,7 @@ export class AcheScene {
       this.interactionGroup.add(group);
       this.interactionBundles.push({ record: ix, group, dashedMats, discMats });
 
-      if (['hb_phe295_o24', 'wb_n14_hoh931', 'wb_hoh931_tyr337', 'pi_indanone_trp286', 'pi_benzyl_trp86', 'triad_his447_glu334', 'triad_ser203_his447', 'hb_ser203_ala204'].includes(ix.id)) {
+      if (['hb_phe295_o24', 'wb_n14_hoh931', 'wb_hoh931_tyr337', 'pi_indanone_trp286', 'pi_benzyl_trp86', 'tr_his447_glu334', 'tr_ser203_his447', 'tr_ser203_ala204'].includes(ix.id)) {
         const mid = p1.clone().add(p2).multiplyScalar(0.5);
         const label = ix.planeDistance ? `${ix.planeDistance.toFixed(2)} Å∥` : `${ix.distance.toFixed(2)} Å`;
         this.addLabelAnchor(`dist_${ix.id}`, label, undefined, 'distance', mid);
@@ -1105,7 +1162,9 @@ export class AcheScene {
 
     if (this.dimerMat) this.dimerMat.color.setHex(pal.dimerColor);
     for (const m of this.disulfideMats) m.color.setHex(pal.disulfideColor);
-    for (const m of this.glycanMats) m.color.setHex(pal.glycanColor);
+    for (const gm of this.glycanMats) {
+      gm.mat.color.setHex(this.elementColor(gm.elem, pal.glycanColor, pal));
+    }
 
     if (this.gorgeMat) {
       this.gorgeMat.color.setHex(pal.gorgeTint);

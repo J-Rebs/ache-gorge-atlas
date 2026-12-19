@@ -67,6 +67,19 @@ export interface GlycanRecord {
   attachedResidue: string;
   pos: Vec3;
   atomCount: number;
+  atoms: AtomRecord[];
+  bonds: BondTuple[];
+}
+
+export interface GlycanLinkRecord {
+  id: string;
+  parentChain: 'A' | 'B';
+  kind: 'asn' | 'glycosidic';
+  from: string;
+  to: string;
+  p1: Vec3;
+  p2: Vec3;
+  distance: number;
 }
 
 export interface MissingLoopRecord {
@@ -178,6 +191,7 @@ export interface AcheStructureData {
   dimerBackbone: BackbonePoint[];
   disulfides: DisulfideRecord[];
   glycans: GlycanRecord[];
+  glycanLinks?: GlycanLinkRecord[];
   residues: ResidueRecord[];
   interResidueBonds?: InterResidueBondRecord[];
   ligand: LigandRecord;
